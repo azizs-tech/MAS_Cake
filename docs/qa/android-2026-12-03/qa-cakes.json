@@ -1,0 +1,18 @@
+[
+  {
+    "id": "c576c3bd-bae9-4fb8-9a80-3a224a6c0cf5",
+    "nameEn": "QA Android Cake",
+    "nameRu": "QA Тестовый торт",
+    "category": "USUAL",
+    "pricePerKg": 999,
+    "imageKey": "",
+    "imageUrl": "/uploads/a6f40b2c-6fc2-434d-994f-84e5f1b31191.jpg",
+    "descEn": "QA description: chocolate cake for Android testing.",
+    "descRu": "QA описание: тестовый шоколадный торт.",
+    "tags": [],
+    "isPerPiece": false,
+    "available": true,
+    "stock": 2,
+    "onPromo": false
+  }
+]

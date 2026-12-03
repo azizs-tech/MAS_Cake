@@ -83,7 +83,7 @@ fun PromoContent(onOpenCake: (String) -> Unit, onAdded: () -> Unit) {
                     Spacer(Modifier.height(12.dp))
                     Button(
                         onClick = { AppStore.addToCart(cake.id, 1.0); onAdded() },
-                        enabled = cake.canOrder,
+                        enabled = cake.canOrder && !AppStore.checkoutLocked,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
                         shape = RoundedCornerShape(10.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = Mas.colors.accent, contentColor = Color.White)

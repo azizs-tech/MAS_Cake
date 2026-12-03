@@ -1,0 +1,135 @@
+[
+  {
+    "id": 1046,
+    "customerName": "QA Покупатель А",
+    "phone": "+7 900 123 45 67",
+    "isDelivery": true,
+    "address": "QA Threshold Address",
+    "dateTime": "05.12.2026 19:00",
+    "specialRequest": "QA Android O5: threshold test, cancel",
+    "items": [
+      {
+        "cakeId": "c260b9e6-60ea-5f0f-a70d-8242ae409187",
+        "name": "Traditional Royal Fruitcake",
+        "nameRu": "Королевский фруктовый торт",
+        "weightKg": 2,
+        "quantity": 1,
+        "unitPrice": 7000
+      }
+    ],
+    "subtotal": 7000,
+    "deliveryFee": 0,
+    "discount": 1050,
+    "total": 5950,
+    "status": "CANCELLED",
+    "createdAt": 1796252203496
+  },
+  {
+    "id": 1045,
+    "customerName": "QA Покупатель А",
+    "phone": "+7 900 123 45 67",
+    "isDelivery": true,
+    "address": "QA Mixed Order Address",
+    "dateTime": "05.12.2026 16:00",
+    "specialRequest": "QA Android O4: mixed order, cancel after test",
+    "items": [
+      {
+        "cakeId": "2a30f22a-96af-52d3-ab4c-506f3a352ddd",
+        "name": "Honey Cake (Medovik)",
+        "nameRu": "Медовик",
+        "weightKg": 1,
+        "quantity": 1,
+        "unitPrice": 3300
+      },
+      {
+        "cakeId": "3a5be884-b0a6-52f0-94c3-021389e41703",
+        "name": "Nevsky Pie (Nevsky Pirog)",
+        "nameRu": "Невский пирог",
+        "weightKg": 2,
+        "quantity": 1,
+        "unitPrice": 452
+      }
+    ],
+    "subtotal": 3752,
+    "deliveryFee": 450,
+    "discount": 0,
+    "total": 4202,
+    "status": "CANCELLED",
+    "createdAt": 1796251906718
+  },
+  {
+    "id": 1044,
+    "customerName": "QA Покупатель А",
+    "phone": "+7 900 123 45 67",
+    "isDelivery": false,
+    "address": "",
+    "dateTime": "04.12.2026 18:00",
+    "specialRequest": "QA Android O3: lost response test",
+    "items": [
+      {
+        "cakeId": "bd4c5171-0318-5546-83d5-12a34b910244",
+        "name": "Bento Cake",
+        "nameRu": "Бенто-торт",
+        "weightKg": 1,
+        "quantity": 1,
+        "unitPrice": 2278
+      }
+    ],
+    "subtotal": 2278,
+    "deliveryFee": 0,
+    "discount": 0,
+    "total": 2278,
+    "status": "CANCELLED",
+    "createdAt": 1796250087481
+  },
+  {
+    "id": 1043,
+    "customerName": "QA Покупатель А",
+    "phone": "+7 900 123 45 67",
+    "isDelivery": false,
+    "address": "",
+    "dateTime": "вчера в полночь",
+    "specialRequest": "QA Android O2: не готовить, самовывоз.",
+    "items": [
+      {
+        "cakeId": "bd4c5171-0318-5546-83d5-12a34b910244",
+        "name": "Bento Cake",
+        "nameRu": "Бенто-торт",
+        "weightKg": 1,
+        "quantity": 1,
+        "unitPrice": 2278
+      }
+    ],
+    "subtotal": 2278,
+    "deliveryFee": 0,
+    "discount": 0,
+    "total": 2278,
+    "status": "COMPLETED",
+    "createdAt": 1796249976912
+  },
+  {
+    "id": 1042,
+    "customerName": "QA Покупатель А",
+    "phone": "+7 900 123 45 67",
+    "isDelivery": true,
+    "address": "QA Test Address 12",
+    "dateTime": "04.12.2026 15:00",
+    "specialRequest": "QA Android O1: не готовить, будет отменён.",
+    "items": [
+      {
+        "cakeId": "2a30f22a-96af-52d3-ab4c-506f3a352ddd",
+        "name": "Honey Cake (Medovik)",
+        "nameRu": "Медовик",
+        "weightKg": 1.5,
+        "quantity": 2,
+        "unitPrice": 4950
+      }
+    ],
+    "subtotal": 9900,
+    "deliveryFee": 0,
+    "discount": 1485,
+    "total": 8415,
+    "status": "COMPLETED",
+    "createdAt": 1796249900791
+  }
+]

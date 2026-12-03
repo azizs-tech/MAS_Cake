@@ -23,6 +23,9 @@ import com.example.mas_cake1.data.AppStore
 import com.example.mas_cake1.data.OrderStatus
 import com.example.mas_cake1.data.formatRub
 import com.example.mas_cake1.ui.components.SectionTitle
+import com.example.mas_cake1.ui.components.RemoteContent
+import com.example.mas_cake1.ui.components.OperationError
+import com.example.mas_cake1.ui.components.combineStates
 import com.example.mas_cake1.ui.components.statusColor
 import com.example.mas_cake1.ui.theme.ChocolateBrown
 import com.example.mas_cake1.ui.theme.LightCaramel
@@ -36,7 +39,7 @@ import com.example.mas_cake1.ui.theme.tr
 fun AdminMainScreen(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
-    onOpenOrder: (Int) -> Unit,
+    onOpenOrder: (Long) -> Unit,
     onEditCake: (String) -> Unit,
     onAddCake: () -> Unit,
     onOpenPromo: () -> Unit,
@@ -51,6 +54,7 @@ fun AdminMainScreen(
         tr("Settings", "Настройки") to Icons.Outlined.Settings
     )
     val newOrders = AppStore.countByStatus(OrderStatus.NEW)
+    LaunchedEffect(selectedTab) { AppStore.refreshAdmin() }
 
     Scaffold(
         bottomBar = {
@@ -77,7 +81,16 @@ fun AdminMainScreen(
         },
         containerColor = Mas.colors.background
     ) { padding ->
-        Box(Modifier.padding(padding)) {
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            OperationError(AppStore.operationError)
+            val state = when (selectedTab) {
+                0 -> combineStates(AppStore.adminCakesState, AppStore.ordersState, AppStore.analyticsState)
+                1 -> AppStore.ordersState
+                2 -> AppStore.adminCakesState
+                3 -> AppStore.analyticsState
+                else -> AppStore.settingsState
+            }
+            RemoteContent(state, AppStore::refreshAdmin) {
             when (selectedTab) {
                 0 -> AdminDashboard(
                     onOpenOrders = { onTabSelected(1) },
@@ -93,6 +106,7 @@ fun AdminMainScreen(
                 3 -> AdminAnalyticsContent(onOpenCustomers)
                 4 -> AdminSettingsContent(onOpenPromo = onOpenPromo, onExit = onExit)
             }
+            }
         }
     }
 }
@@ -102,7 +116,7 @@ fun AdminMainScreen(
 @Composable
 fun AdminDashboard(
     onOpenOrders: () -> Unit,
-    onOpenOrder: (Int) -> Unit,
+    onOpenOrder: (Long) -> Unit,
     onAddCake: () -> Unit,
     onEditCake: (String) -> Unit,
     onOpenPromo: () -> Unit,
@@ -112,7 +126,7 @@ fun AdminDashboard(
     val en = LocalEnglish.current
     val revenue = AppStore.todayRevenue()
     val todayCount = AppStore.orders.count { AppStore.isToday(it.createdAt) && it.status != OrderStatus.CANCELLED }
-    val alerts = AppStore.cakes.filter { !it.canOrder || it.isLowStock }
+    val alerts = AppStore.adminCakes.filter { !it.canOrder || it.isLowStock }
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
@@ -121,6 +135,7 @@ fun AdminDashboard(
                     Text(tr("Admin panel", "Панель управления"), fontSize = 14.sp, color = Mas.colors.textMuted)
                     Text("MAS Cake", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, color = Mas.colors.text)
                 }
+                IconButton(onClick = AppStore::refreshAdmin) { Icon(Icons.Default.Refresh, tr("Refresh", "Обновить"), tint = Mas.colors.text) }
                 IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Filled.ExitToApp, tr("Exit", "Выйти"), tint = Mas.colors.text) }
             }
         }

@@ -1,0 +1,138 @@
+{"id": "A001", "title": "Мои заказы недоступны гостю без входа", "status": "PASS", "detail": "", "evidence": "16-guest-auth", "time": "2026-12-03T01:12:12+0300"}
+{"id": "A002", "title": "Пустой вход блокируется до сетевого запроса", "status": "PASS", "detail": "", "evidence": "17-empty-login", "time": "2026-12-03T01:41:14+0300"}
+{"id": "A003", "title": "Регистрация с пустыми полями", "status": "PASS", "detail": "", "evidence": "21-register-empty", "time": "2026-12-03T01:12:34+0300"}
+{"id": "A004", "title": "Неверные телефон/email и короткий пароль", "status": "PASS", "detail": "", "evidence": "22-register-invalid", "time": "2026-12-03T01:12:37+0300"}
+{"id": "A005", "title": "Пароль больше 72 UTF-8 байт", "status": "PASS", "detail": "", "evidence": "23-register-long-password", "time": "2026-12-03T01:12:38+0300"}
+{"id": "A006", "title": "Успешная регистрация и возврат в защищённый маршрут", "status": "PASS", "detail": "CUSTOMER создан через Android; открыт пустой личный список заказов.", "evidence": "24-registered-a", "time": "2026-12-03T01:13:08+0300"}
+{"id": "A007", "title": "Загрузка профиля созданного покупателя", "status": "PASS", "detail": "", "evidence": "25-profile-a", "time": "2026-12-03T01:13:09+0300"}
+{"id": "A008", "title": "CUSTOMER не получает панель продавца при выборе роли", "status": "PASS", "detail": "", "evidence": "30-customer-admin-denied", "time": "2026-12-03T01:14:29+0300"}
+{"id": "A009", "title": "Повторная регистрация того же email", "status": "PASS", "detail": "", "evidence": "54-duplicate-email", "time": "2026-12-03T01:23:15+0300"}
+{"id": "A010", "title": "Изоляция заказов двух покупателей с одинаковым телефоном", "status": "PASS", "detail": "У A три заказа, у B с тем же телефоном пусто.", "evidence": "55-account-b-orders", "time": "2026-12-03T01:23:16+0300"}
+{"id": "A011", "title": "Вход с неверным паролем", "status": "PASS", "detail": "", "evidence": "57-wrong-login", "time": "2026-12-03T01:24:09+0300"}
+{"id": "A012", "title": "Повторный вход покупателя с правильным паролем", "status": "PASS", "detail": "", "evidence": "57b-login-success", "time": "2026-12-03T01:24:10+0300"}
+{"id": "A013", "title": "ADMIN может просматривать каталог, но не оформить заказ CUSTOMER", "status": "PASS", "detail": "", "evidence": "104-admin-checkout-denied", "time": "2026-12-03T01:42:38+0300"}
+{"id": "A014", "title": "Реальное истечение JWT:401 очищает сессию и закрывает панель", "status": "PASS", "detail": "JWT ADMIN истёк естественно; PATCH вернул401, открыт вход с уведомлением.", "evidence": "107-current", "time": "2026-12-03T01:41:13+0300"}
+{"id": "A015", "title": "Вход:пробелы вокруг email и регистр нормализуются", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:58:34+0300"}
+{"id": "A016", "title": "Редактирование профиля требует входа", "status": "PASS", "detail": "", "evidence": "145-guest-edit-profile", "time": "2026-12-03T02:00:57+0300"}
+{"id": "A017", "title": "Корзина гостя доступна, оформление требует входа", "status": "PASS", "detail": "", "evidence": "146-guest-checkout", "time": "2026-12-03T02:01:04+0300"}
+{"id": "C001", "title": "Старт и выбор роли", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:08:26+0300"}
+{"id": "C002", "title": "Удаление последней позиции минусом и пустая корзина", "status": "PASS", "detail": "", "evidence": "01-empty-cart", "time": "2026-12-03T01:09:23+0300"}
+{"id": "C003", "title": "Переход из пустой корзины в меню", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:09:24+0300"}
+{"id": "C004", "title": "Меню: сортировка цены вверх и вниз", "status": "PASS", "detail": "ASC:226,535,924,1120; DESC:4200,3500,3500,3345. Все видимые цены в нужном порядке.", "evidence": "03-menu-price-asc,05-menu-price-desc", "time": "2026-12-03T01:10:06+0300"}
+{"id": "C005-All", "title": "Фильтр меню: All", "status": "PASS", "detail": "Чип переключён, каталог отображается.", "evidence": "menu-all", "time": "2026-12-03T01:09:52+0300"}
+{"id": "C005-BIRTHDAY", "title": "Фильтр меню: BIRTHDAY", "status": "PASS", "detail": "Все видимые карточки принадлежат выбранной категории.", "evidence": "menu-birthday", "time": "2026-12-03T01:13:30+0300"}
+{"id": "C005-USUAL", "title": "Фильтр меню: USUAL", "status": "PASS", "detail": "Все видимые карточки принадлежат выбранной категории.", "evidence": "menu-usual", "time": "2026-12-03T01:13:30+0300"}
+{"id": "C005-WEDDING", "title": "Фильтр меню: WEDDING", "status": "PASS", "detail": "Все видимые карточки принадлежат выбранной категории.", "evidence": "06-wedding-menu", "time": "2026-12-03T01:13:30+0300"}
+{"id": "C006", "title": "Поиск без учёта регистра по английскому названию", "status": "PASS", "detail": "", "evidence": "07-search-en", "time": "2026-12-03T01:09:54+0300"}
+{"id": "C007", "title": "Поиск по русскому названию при английском интерфейсе", "status": "PASS", "detail": "Единственный результат Медовик.", "evidence": "08-search-ru", "time": "2026-12-03T01:10:30+0300"}
+{"id": "C008", "title": "Поиск: нет совпадений", "status": "PASS", "detail": "", "evidence": "09-search-empty", "time": "2026-12-03T01:10:58+0300"}
+{"id": "C009", "title": "Очистка поиска возвращает каталог", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:10:58+0300"}
+{"id": "C010", "title": "Фильтр до 2000", "status": "PASS", "detail": "Сверено с API по всем видимым карточкам.", "evidence": "10-filter-budget", "time": "2026-12-03T01:15:03+0300"}
+{"id": "C011", "title": "Пересечение цены и шоколадного тега", "status": "PASS", "detail": "Сверено с API по всем видимым карточкам.", "evidence": "11-filter-combined", "time": "2026-12-03T01:15:03+0300"}
+{"id": "C012", "title": "Пересечение несовместимых фильтров", "status": "PASS", "detail": "", "evidence": "12-filter-empty", "time": "2026-12-03T01:14:33+0300"}
+{"id": "C013", "title": "Быстрое добавление акции, snackbar и расчёт корзины", "status": "PASS", "detail": "3300 −495 +300 =3105.", "evidence": "32-cart-promo", "time": "2026-12-03T01:15:05+0300"}
+{"id": "C014", "title": "Увеличение количества и пересчёт скидки", "status": "PASS", "detail": "6600 −990 +300 =5910.", "evidence": null, "time": "2026-12-03T01:15:06+0300"}
+{"id": "C015", "title": "Смена веса в корзине и бесплатная доставка", "status": "PASS", "detail": "9900 −1485 +0 =8415.", "evidence": "34-cart-edit-weight", "time": "2026-12-03T01:15:09+0300"}
+{"id": "C016", "title": "Штучный товар: цена за штуку, без выбора веса, избранное", "status": "PASS", "detail": "", "evidence": "43-bento-detail", "time": "2026-12-03T01:19:33+0300"}
+{"id": "C017", "title": "Штучный товар в корзине", "status": "PASS", "detail": "", "evidence": "44-cart-piece", "time": "2026-12-03T01:19:34+0300"}
+{"id": "C018", "title": "Товар отображается в избранном", "status": "PASS", "detail": "", "evidence": "47-favorites", "time": "2026-12-03T01:19:39+0300"}
+{"id": "C019", "title": "Удаление из избранного и пустое состояние", "status": "PASS", "detail": "", "evidence": "48-favorites-empty", "time": "2026-12-03T01:20:15+0300"}
+{"id": "C020", "title": "Карточка весового товара: цена при 2 кг", "status": "PASS", "detail": "", "evidence": "49-product-weight", "time": "2026-12-03T01:20:22+0300"}
+{"id": "C021", "title": "Сохранение избранного после перезапуска", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:20:49+0300"}
+{"id": "C022", "title": "История запросов после перезапуска", "status": "PASS", "detail": "", "evidence": "51-recent-searches", "time": "2026-12-03T01:21:21+0300"}
+{"id": "C023", "title": "Очистка истории запросов", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:21:21+0300"}
+{"id": "C024", "title": "Удаление позиции из редактора корзины", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:24:17+0300"}
+{"id": "C025", "title": "Покупатель видит отключение акций продавцом", "status": "PASS", "detail": "", "evidence": "99-customer-promos-off", "time": "2026-12-03T01:41:44+0300"}
+{"id": "C026", "title": "Серверные настройки продавца видны в покупательском интерфейсе", "status": "PASS", "detail": "", "evidence": "102-customer-updated-contacts,103-customer-updated-delivery", "time": "2026-12-03T01:41:47+0300"}
+{"id": "C027", "title": "Отдельная страница свадебной категории и сортировка", "status": "PASS", "detail": "", "evidence": "112-category-wedding,113-category-sort", "time": "2026-12-03T01:42:53+0300"}
+{"id": "C028", "title": "Отдельная страница категории ко дню рождения", "status": "PASS", "detail": "", "evidence": "114-category-birthday", "time": "2026-12-03T01:42:57+0300"}
+{"id": "C029", "title": "Отдельная страница обычных тортов", "status": "PASS", "detail": "", "evidence": "115-category-usual", "time": "2026-12-03T01:43:27+0300"}
+{"id": "C030", "title": "Пустая категория показывает пояснение и действие", "status": "GAP", "detail": "При ответе каталога[] категория открывает пустой экран с одним заголовком, без сообщения и кнопки.", "evidence": "119-empty-category", "time": "2026-12-03T01:45:11+0300"}
+{"id": "C031", "title": "Удалённый товар в корзине сохраняет понятное состояние", "status": "FAIL", "detail": "Вместо названия UUID, цена0 ₽, единица1kg для бывшего штучного товара; редактор не открывается. Удалить можно минусом.", "evidence": "133-deleted-cake-in-cart", "time": "2026-12-03T01:55:56+0300"}
+{"id": "C032", "title": "Удалённый товар можно убрать из избранного", "status": "FAIL", "detail": "ID остаётся после перезапуска, счётчик1, но карточки/кнопки удаления нет.", "evidence": "134-deleted-favorite", "time": "2026-12-03T01:56:04+0300"}
+{"id": "C033", "title": "Корзина: верхняя граница количества100", "status": "PASS", "detail": "Повторные плюсы не увеличивают значение выше100.", "evidence": "136-quantity-limit", "time": "2026-12-03T01:56:34+0300"}
+{"id": "C034", "title": "Редактор корзины: количество не опускается ниже1", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:56:41+0300"}
+{"id": "C035", "title": "Промобаннер главной открывает актуальные акции", "status": "PASS", "detail": "", "evidence": "139-banner-promos", "time": "2026-12-03T01:58:12+0300"}
+{"id": "C036", "title": "Отдельный фруктовый фильтр", "status": "PASS", "detail": "", "evidence": "140-fruit-filter", "time": "2026-12-03T01:58:14+0300"}
+{"id": "C037", "title": "Отдельный фильтр хитов продаж", "status": "PASS", "detail": "", "evidence": "141-bestseller-filter", "time": "2026-12-03T01:58:15+0300"}
+{"id": "C038", "title": "Автопереключение карусели и переход в штучный товар", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:58:24+0300"}
+{"id": "C039", "title": "Недавно просмотренные товары на главной", "status": "PASS", "detail": "", "evidence": "142-recently-viewed", "time": "2026-12-03T01:58:30+0300"}
+{"id": "L001", "title": "Возврат из фона сохраняет экран и сессию", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:47:44+0300"}
+{"id": "L002", "title": "Шрифт200%: старт доступен в portrait", "status": "PASS", "detail": "Скриншот визуально проверен: заголовки и кнопка помещаются.", "evidence": "121-large-font-splash", "time": "2026-12-03T01:48:19+0300"}
+{"id": "L003", "title": "Заставка в landscape: кнопка старта доступна", "status": "FAIL", "detail": "При2400×1080 видны только язык, анимация и MAS CAKE. Кнопки Get started нет; экран не прокручивается.", "evidence": "122-landscape-splash", "time": "2026-12-03T01:48:19+0300"}
+{"id": "N001", "title": "Ошибка связи: отображение и восстановление через повтор", "status": "PASS", "detail": "При временной ошибке Android показал Retry; Load store information восстановил данные. Причина сбоя не установлена.", "evidence": "19-current,20-settings-retry", "time": "2026-12-03T01:12:33+0300"}
+{"id": "N002", "title": "Серверная ошибка500 в каталоге и повтор", "status": "PASS", "detail": "После Retry каталог восстановился.", "evidence": "116-catalog-500", "time": "2026-12-03T01:44:24+0300"}
+{"id": "N003", "title": "Повреждённый JSON распознаётся как ошибка ответа API", "status": "FAIL", "detail": "Прокси вернул200 с невалидным JSON; приложение ошибочно сообщает о проблеме подключения.", "evidence": "117-malformed-response", "time": "2026-12-03T01:45:08+0300"}
+{"id": "N004", "title": "Лимит запросов429 отображается отдельно", "status": "PASS", "detail": "", "evidence": "118-rate-limit", "time": "2026-12-03T01:45:09+0300"}
+{"id": "N005", "title": "Android без Wi-Fi и мобильной сети", "status": "PASS", "detail": "", "evidence": "120-offline", "time": "2026-12-03T01:45:26+0300"}
+{"id": "N006", "title": "Восстановление после offline через повтор и обновление", "status": "PASS", "detail": "Сеть включена, профиль и каталог восстановились без потери сессии.", "evidence": "124-network-restored", "time": "2026-12-03T01:47:41+0300"}
+{"id": "N007", "title": "Отказ в разрешении локальной сети обрабатывается", "status": "PASS", "detail": "", "evidence": "126-local-permission-denied", "time": "2026-12-03T01:48:20+0300"}
+{"id": "N008", "title": "Из экрана отказа открываются настройки Android", "status": "PASS", "detail": "", "evidence": "130-android-permissions", "time": "2026-12-03T01:51:27+0300"}
+{"id": "N009", "title": "Постоянный отказ: разрешение через настройки и возврат в приложение", "status": "PASS", "detail": "", "evidence": "131-nearby-access", "time": "2026-12-03T01:51:27+0300"}
+{"id": "O001", "title": "Оформление без адреса и даты заблокировано", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:15:48+0300"}
+{"id": "O002", "title": "Оформление: поворот сохраняет экран и черновик", "status": "FAIL", "detail": "Поворот возвращает на заставку. После повторного входа в корзину пусты адрес, дата и пожелания.", "evidence": "36-checkout-before-rotate,37-checkout-rotated,38-checkout-after-rotate", "time": "2026-12-03T01:16:44+0300"}
+{"id": "O003", "title": "Доставка: двойное нажатие создаёт один заказ и верные суммы", "status": "PASS", "detail": "Один заказ; subtotal9900, discount1485, delivery0, total8415.", "evidence": "39-delivery-success", "time": "2026-12-03T01:18:21+0300"}
+{"id": "O004", "title": "Корзина очищается после подтверждённого заказа", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:18:23+0300"}
+{"id": "O005", "title": "Покупатель: раскрытие полного заказа из истории", "status": "GAP", "detail": "Карточка не нажимается; нет адреса, даты выдачи, пожеланий и разбивки стоимости.", "evidence": "41-order-not-open", "time": "2026-12-03T01:19:00+0300"}
+{"id": "O006", "title": "Самовывоз: адрес не требуется, доставка бесплатна", "status": "PASS", "detail": "", "evidence": "46-pickup-success", "time": "2026-12-03T01:19:37+0300"}
+{"id": "O007", "title": "Оформление отклоняет прошедшую или неразбираемую дату", "status": "FAIL", "detail": "Заказ успешно принят с dateTime=\"вчера в полночь\"; календаря и проверки времени нет.", "evidence": "45-pickup-invalid-date,46-pickup-success", "time": "2026-12-03T01:19:37+0300"}
+{"id": "O008", "title": "Нехватка остатка: сервер отклоняет без создания заказа", "status": "PASS", "detail": "11 шт при stock8; корзина и введённые поля сохранены.", "evidence": "50-stock-rejected", "time": "2026-12-03T01:20:29+0300"}
+{"id": "O009", "title": "Потеря ответа после создания заказа: блокировка черновика", "status": "PASS", "detail": "Прокси получил HTTP201 и оборвал ответ. Android блокирует поля до проверки.", "evidence": "52-order-response-lost", "time": "2026-12-03T01:22:24+0300"}
+{"id": "O010", "title": "Неопределённая отправка сохраняется после завершения процесса", "status": "PASS", "detail": "", "evidence": "53-pending-after-restart", "time": "2026-12-03T01:22:27+0300"}
+{"id": "O011", "title": "Другой аккаунт меняет корзину при pending первого", "status": "PASS", "detail": "", "evidence": "56-account-b-cart", "time": "2026-12-03T01:23:19+0300"}
+{"id": "O012", "title": "Повтор прежней отправки после смены аккаунтов без потери новой корзины", "status": "PASS", "detail": "Повтор вернул1044; новых заказов нет, изменённая корзина ×2 сохранена.", "evidence": "58-pending-replayed,59-new-cart-preserved", "time": "2026-12-03T01:24:16+0300"}
+{"id": "O013", "title": "Идемпотентность: тот же ключ, тело и ID при повторе", "status": "PASS", "detail": "Проверено по журналу прокси:201→200, order1044.", "evidence": "fault-injection.jsonl", "time": "2026-12-03T01:24:16+0300"}
+{"id": "O014", "title": "Покупатель получает реальные выполненные и отменённые статусы", "status": "PASS", "detail": "", "evidence": "110-customer-statuses", "time": "2026-12-03T01:42:46+0300"}
+{"id": "O015", "title": "Ручное обновление личных заказов", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:42:47+0300"}
+{"id": "O016", "title": "История заказов сохраняет единицу штучного товара", "status": "FAIL", "detail": "Bento Cake продан за штуку, но в Мои заказы указан как1 kg ×1.", "evidence": "110-customer-statuses", "time": "2026-12-03T01:43:21+0300"}
+{"id": "O017", "title": "Общая акция выключена:скидка не применяется к onPromo товару", "status": "PASS", "detail": "3300+450=3750, discount0.", "evidence": null, "time": "2026-12-03T01:51:36+0300"}
+{"id": "O018", "title": "Несколько товаров, разные веса, платная доставка и выключенная акция", "status": "PASS", "detail": "", "evidence": "128-mixed-order-success", "time": "2026-12-03T01:51:47+0300"}
+{"id": "O019", "title": "Бесплатная доставка ровно от порога до скидки", "status": "PASS", "detail": "Subtotal7000, discount1050, total5950: доставка0, хотя после скидки сумма ниже7000.", "evidence": "135-free-shipping-threshold", "time": "2026-12-03T01:56:14+0300"}
+{"id": "O020", "title": "До подтверждения видна окончательная сумма заказа", "status": "GAP", "detail": "На checkout суммы нет, она возвращается только после создания заказа. Нужны quote API и подтверждение суммы.", "evidence": "137-checkout-no-total", "time": "2026-12-03T01:56:43+0300"}
+{"id": "O021", "title": "Сервер подтверждает порог7000 до скидки в реальном заказе", "status": "PASS", "detail": "", "evidence": "138-threshold-order-success", "time": "2026-12-03T01:56:43+0300"}
+{"id": "P001", "title": "Условия доставки и контакты из серверных настроек", "status": "PASS", "detail": "", "evidence": "14-delivery-terms,15-contacts", "time": "2026-12-03T01:13:52+0300"}
+{"id": "P002", "title": "Профиль: неверные поля не сохраняются", "status": "PASS", "detail": "", "evidence": "26-profile-invalid", "time": "2026-12-03T01:13:57+0300"}
+{"id": "P003", "title": "Профиль: Unicode, форматированный телефон, сохранение API", "status": "PASS", "detail": "", "evidence": "27-profile-saved", "time": "2026-12-03T01:13:59+0300"}
+{"id": "P004", "title": "Переключение языка и тёмной темы", "status": "PASS", "detail": "", "evidence": "28-settings-ru-dark", "time": "2026-12-03T01:14:21+0300"}
+{"id": "P005", "title": "Сессия, язык и тема после перезапуска процесса", "status": "PASS", "detail": "", "evidence": "29-restart-ru-dark", "time": "2026-12-03T01:14:25+0300"}
+{"id": "P006", "title": "Конфликт email при изменении профиля не перезаписывает данные", "status": "PASS", "detail": "", "evidence": "111-profile-email-conflict", "time": "2026-12-03T01:42:50+0300"}
+{"id": "S001", "title": "Вход серверным ADMIN и загрузка dashboard", "status": "PASS", "detail": "", "evidence": "61-admin-dashboard", "time": "2026-12-03T01:24:44+0300"}
+{"id": "S002", "title": "Отмена заказа: отказ в диалоге не меняет статус", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:25:09+0300"}
+{"id": "S003", "title": "Отмена: возврат остатка один раз, повторная отмена скрыта", "status": "PASS", "detail": "", "evidence": "64-cancelled-order", "time": "2026-12-03T01:25:13+0300"}
+{"id": "S004", "title": "Самовывоз: NEW → PREPARING → COMPLETED", "status": "PASS", "detail": "", "evidence": "65-pickup-preparing,66-pickup-completed", "time": "2026-12-03T01:25:16+0300"}
+{"id": "S005", "title": "Доставка: NEW → PREPARING → OUT_FOR_DELIVERY → COMPLETED", "status": "PASS", "detail": "", "evidence": "67-delivery-out,68-delivery-completed", "time": "2026-12-03T01:25:20+0300"}
+{"id": "S006", "title": "История: фильтр выполненных", "status": "PASS", "detail": "", "evidence": "70-history-completed", "time": "2026-12-03T01:25:52+0300"}
+{"id": "S007", "title": "История: фильтр отменённых", "status": "PASS", "detail": "", "evidence": "71-history-cancelled", "time": "2026-12-03T01:25:53+0300"}
+{"id": "S008", "title": "История: Сегодня / Неделя / Всё время для сегодняшних заказов", "status": "PASS", "detail": "Архивные даты вне диапазона в текущих данных отсутствуют.", "evidence": null, "time": "2026-12-03T01:25:54+0300"}
+{"id": "S009", "title": "Аналитика: выручка после отмены, график, популярные позиции", "status": "PASS", "detail": "API todayRevenue=10693, cancelled1, completed2.", "evidence": "72-analytics", "time": "2026-12-03T01:25:55+0300"}
+{"id": "S010", "title": "Клиенты: отдельные записи и суммы с учётом отмены", "status": "PASS", "detail": "", "evidence": "73-customers", "time": "2026-12-03T01:26:19+0300"}
+{"id": "S011", "title": "Кнопка SMS открывает системное приложение без отправки", "status": "PASS", "detail": "", "evidence": "74-sms-composer", "time": "2026-12-03T01:26:57+0300"}
+{"id": "S012", "title": "Позвонить открывает номер в наборе без совершения звонка", "status": "PASS", "detail": "", "evidence": "75-dialer", "time": "2026-12-03T01:27:39+0300"}
+{"id": "S013", "title": "Создание пустого товара заблокировано", "status": "PASS", "detail": "", "evidence": "76-new-cake-empty", "time": "2026-12-03T01:28:44+0300"}
+{"id": "S014", "title": "Цена выше 1 000 000 блокирует сохранение", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:28:52+0300"}
+{"id": "S015", "title": "Создание товара с JPEG, двумя языками, ценой и остатком", "status": "PASS", "detail": "", "evidence": "79-cake-created", "time": "2026-12-03T01:30:42+0300"}
+{"id": "S016", "title": "Dashboard показывает предупреждение о малом остатке", "status": "PASS", "detail": "", "evidence": "80-low-stock-dashboard", "time": "2026-12-03T01:30:45+0300"}
+{"id": "S017", "title": "WebP отклонён, сохранённое фото не заменено", "status": "PASS", "detail": "", "evidence": "81-webp-rejected", "time": "2026-12-03T01:31:27+0300"}
+{"id": "S018", "title": "JPEG размером24 МиБ отклонён до сохранения", "status": "PASS", "detail": "", "evidence": "82-large-image-rejected", "time": "2026-12-03T01:33:17+0300"}
+{"id": "S019", "title": "Замена фотографии на PNG", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:34:30+0300"}
+{"id": "S020", "title": "Редактирование цены, нулевого остатка, штучного режима и тегов", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:34:36+0300"}
+{"id": "S021", "title": "Нулевой остаток отображается как недоступность на dashboard", "status": "PASS", "detail": "", "evidence": "88-out-stock-dashboard", "time": "2026-12-03T01:34:37+0300"}
+{"id": "S022", "title": "Повтор создания товара после потерянного ответа не создаёт дубль", "status": "FAIL", "detail": "После первого POST сервер создал товар, ответ потерян. Повтор Save cake создал второй UUID с теми же данными.", "evidence": "89-cake-create-response-lost,90-duplicate-cake-created,duplicate-cakes.json", "time": "2026-12-03T01:36:25+0300"}
+{"id": "S023", "title": "Неверное время работы не сохраняется", "status": "PASS", "detail": "", "evidence": "94-settings-invalid-time", "time": "2026-12-03T01:36:51+0300"}
+{"id": "S024", "title": "Закрытие раньше открытия блокируется", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:36:52+0300"}
+{"id": "S025", "title": "Ошибка500 при сохранении настроек не показывает успешный результат", "status": "PASS", "detail": "", "evidence": "95-settings-save-failed", "time": "2026-12-03T01:36:54+0300"}
+{"id": "S026", "title": "Сохранение часов, доставки, порога и контакта", "status": "PASS", "detail": "", "evidence": "96-settings-saved", "time": "2026-12-03T01:36:55+0300"}
+{"id": "S027", "title": "Включение акции для конкретного товара через PATCH", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:37:24+0300"}
+{"id": "S028", "title": "Отключение общей акции", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:37:25+0300"}
+{"id": "S029", "title": "Границы скидки5/50 и возврат15 процентов", "status": "PASS", "detail": "", "evidence": "100-slider-max,98-promo-off-15", "time": "2026-12-03T01:37:55+0300"}
+{"id": "S030", "title": "Переключатель доступности не восстанавливает остаток", "status": "PASS", "detail": "available=true, stock=0: заказать по-прежнему нельзя.", "evidence": null, "time": "2026-12-03T01:41:35+0300"}
+{"id": "S031", "title": "Пополнение остатка товара", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:41:40+0300"}
+{"id": "S032", "title": "Отмена смешанного заказа возвращает остатки обеих позиций", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:52:56+0300"}
+{"id": "S033", "title": "JPEG больше25 мегапикселей отклоняется сервером", "status": "PASS", "detail": "6000×5001,470127 байт; HTTP400.", "evidence": "132-over25mp-rejected", "time": "2026-12-03T01:53:52+0300"}
+{"id": "S034", "title": "Отмена удаления товара не меняет каталог", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:53:53+0300"}
+{"id": "S035", "title": "Удаление товара исключает его из каталога", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:53:55+0300"}
+{"id": "S036", "title": "Тестовые дубли удалены через панель", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:54:02+0300"}
+{"id": "S037", "title": "Настройки магазина и акция возвращены к исходным значениям", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:54:09+0300"}
+{"id": "S038", "title": "Пороговый тестовый заказ отменён с возвратом остатка", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T01:58:37+0300"}
+{"id": "S039", "title": "Русский язык панели продавца", "status": "PASS", "detail": "", "evidence": "143-admin-russian", "time": "2026-12-03T01:58:39+0300"}
+{"id": "S040", "title": "Выход из панели продавца очищает доступ", "status": "PASS", "detail": "", "evidence": null, "time": "2026-12-03T02:00:55+0300"}

@@ -46,7 +46,7 @@ private enum class HistoryPeriod { TODAY, WEEK, ALL }
 // ------------------------------------------------------------------ Orders list (features 5, 6, 8)
 
 @Composable
-fun AdminOrdersContent(onOpenOrder: (Int) -> Unit) {
+fun AdminOrdersContent(onOpenOrder: (Long) -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
     var historyStatus by remember { mutableStateOf(HistoryStatus.ALL) }
     var historyPeriod by remember { mutableStateOf(HistoryPeriod.WEEK) }
@@ -69,7 +69,10 @@ fun AdminOrdersContent(onOpenOrder: (Int) -> Unit) {
         }
 
     Column(Modifier.fillMaxSize()) {
-        Text(tr("Orders", "Заказы"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text, modifier = Modifier.padding(16.dp))
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Orders", "Заказы"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text, modifier = Modifier.weight(1f))
+            TextButton(onClick = AppStore::refreshOrders) { Text(tr("Refresh", "Обновить")) }
+        }
         TabRow(
             selectedTabIndex = tab,
             containerColor = Mas.colors.background,
@@ -136,7 +139,7 @@ fun OrderCard(order: Order, onClick: () -> Unit, showNextButton: Boolean = false
             Spacer(Modifier.height(6.dp))
             Text(order.customerName, fontWeight = FontWeight.SemiBold, color = Mas.colors.text)
             Text(
-                order.items.joinToString { (AppStore.cake(it.cakeId)?.name(en) ?: it.name) + " ×${it.quantity}" },
+                order.items.joinToString { (it.title(en)) + " ×${it.quantity}" },
                 color = Mas.colors.textMuted, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             if (order.specialRequest.isNotBlank()) {
@@ -146,10 +149,11 @@ fun OrderCard(order: Order, onClick: () -> Unit, showNextButton: Boolean = false
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(formatRub(order.total), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Mas.colors.text, modifier = Modifier.weight(1f))
-                val next = order.status.next
+                val next = order.nextStatus
                 if (showNextButton && next != null) {
                     Button(
                         onClick = { AppStore.setOrderStatus(order.id, next) },
+                        enabled = !AppStore.isBusy("order:${order.id}"),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = statusColor(next), contentColor = androidx.compose.ui.graphics.Color.White)
@@ -167,11 +171,12 @@ fun OrderCard(order: Order, onClick: () -> Unit, showNextButton: Boolean = false
 // ------------------------------------------------------------------ Order details (feature 7)
 
 @Composable
-fun AdminOrderDetailScreen(orderId: Int, onBack: () -> Unit) {
+fun AdminOrderDetailScreen(orderId: Long, onBack: () -> Unit) {
     val en = LocalEnglish.current
     val context = LocalContext.current
     val order = AppStore.order(orderId)
     var confirmCancel by remember { mutableStateOf(false) }
+    LaunchedEffect(orderId) { AppStore.clearOperationError(); AppStore.refreshOrders() }
 
     Scaffold(topBar = { BackTopBar(tr("Order #$orderId", "Заказ №$orderId"), onBack) }, containerColor = Mas.colors.background) { padding ->
         if (order == null) {
@@ -181,6 +186,10 @@ fun AdminOrderDetailScreen(orderId: Int, onBack: () -> Unit) {
             return@Scaffold
         }
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            OperationError(AppStore.operationError)
+            if (AppStore.ordersState.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            OperationError(AppStore.ordersState.error)
+            TextButton(onClick = AppStore::refreshOrders, enabled = !AppStore.ordersState.loading) { Text(tr("Refresh", "Обновить")) }
 
             // Status stepper
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Mas.colors.surface)) {
@@ -190,7 +199,8 @@ fun AdminOrderDetailScreen(orderId: Int, onBack: () -> Unit) {
                         StatusChip(order.status)
                     }
                     Spacer(Modifier.height(14.dp))
-                    val steps = listOf(OrderStatus.NEW, OrderStatus.PREPARING, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.COMPLETED)
+                    val steps = if (order.isDelivery) listOf(OrderStatus.NEW, OrderStatus.PREPARING, OrderStatus.OUT_FOR_DELIVERY, OrderStatus.COMPLETED)
+                        else listOf(OrderStatus.NEW, OrderStatus.PREPARING, OrderStatus.COMPLETED)
                     val currentIndex = steps.indexOf(order.status)
                     Row(Modifier.fillMaxWidth()) {
                         steps.forEachIndexed { i, s ->
@@ -205,11 +215,11 @@ fun AdminOrderDetailScreen(orderId: Int, onBack: () -> Unit) {
                             }
                         }
                     }
-                    val next = order.status.next
+                    val next = order.nextStatus
                     if (next != null) {
                         Spacer(Modifier.height(16.dp))
-                        PrimaryButton(tr("Move to: ${next.titleEn}", "Перевести в: ${next.titleRu}"), onClick = { AppStore.setOrderStatus(order.id, next) }, height = 50.dp)
-                        TextButton(onClick = { confirmCancel = true }, modifier = Modifier.fillMaxWidth()) {
+                        PrimaryButton(tr("Move to: ${next.titleEn}", "Перевести в: ${next.titleRu}"), enabled = !AppStore.isBusy("order:${order.id}"), onClick = { AppStore.setOrderStatus(order.id, next) }, height = 50.dp)
+                        TextButton(enabled = !AppStore.isBusy("order:${order.id}"), onClick = { confirmCancel = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(tr("Cancel order", "Отменить заказ"), color = Strawberry)
                         }
                     }
@@ -252,12 +262,12 @@ fun AdminOrderDetailScreen(orderId: Int, onBack: () -> Unit) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("Items", "Состав заказа"), fontWeight = FontWeight.Bold, color = Mas.colors.text)
                     order.items.forEach { item ->
-                        val cake = AppStore.cake(item.cakeId)
+                        val cake = AppStore.adminCake(item.cakeId)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CakeImage(cake, Modifier.size(44.dp).background(Mas.colors.shimmer, RoundedCornerShape(8.dp)))
                             Spacer(Modifier.width(10.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(cake?.name(en) ?: item.name, color = Mas.colors.text, fontWeight = FontWeight.SemiBold)
+                                Text(item.title(en), color = Mas.colors.text, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     (if (cake?.isPerPiece == true) tr("piece", "шт") else formatKg(item.weightKg, en)) + " × ${item.quantity}",
                                     color = Mas.colors.textMuted, fontSize = 13.sp
@@ -269,7 +279,7 @@ fun AdminOrderDetailScreen(orderId: Int, onBack: () -> Unit) {
                 }
             }
 
-            PriceBreakdown(order.subtotal, order.deliveryFee, order.discount, order.isDelivery)
+            PriceBreakdown(order.subtotal, order.deliveryFee, order.discount, order.isDelivery, total = order.total)
         }
 
         if (confirmCancel) {

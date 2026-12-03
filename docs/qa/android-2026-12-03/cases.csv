@@ -1,0 +1,139 @@
+﻿ID,Раздел,Сценарий,Результат,Фактический результат,Доказательства
+A001,Авторизация и роли,Мои заказы недоступны гостю без входа,PASS,,evidence/16-guest-auth.jpg; evidence/16-guest-auth.xml
+A002,Авторизация и роли,Пустой вход блокируется до сетевого запроса,PASS,,evidence/17-empty-login.jpg; evidence/17-empty-login.xml
+A003,Авторизация и роли,Регистрация с пустыми полями,PASS,,evidence/21-register-empty.jpg; evidence/21-register-empty.xml
+A004,Авторизация и роли,Неверные телефон/email и короткий пароль,PASS,,evidence/22-register-invalid.jpg; evidence/22-register-invalid.xml
+A005,Авторизация и роли,Пароль больше 72 UTF-8 байт,PASS,,evidence/23-register-long-password.jpg; evidence/23-register-long-password.xml
+A006,Авторизация и роли,Успешная регистрация и возврат в защищённый маршрут,PASS,CUSTOMER создан через Android; открыт пустой личный список заказов.,evidence/24-registered-a.jpg; evidence/24-registered-a.xml
+A007,Авторизация и роли,Загрузка профиля созданного покупателя,PASS,,evidence/25-profile-a.jpg; evidence/25-profile-a.xml
+A008,Авторизация и роли,CUSTOMER не получает панель продавца при выборе роли,PASS,,evidence/30-customer-admin-denied.jpg; evidence/30-customer-admin-denied.xml
+A009,Авторизация и роли,Повторная регистрация того же email,PASS,,evidence/54-duplicate-email.jpg; evidence/54-duplicate-email.xml
+A010,Авторизация и роли,Изоляция заказов двух покупателей с одинаковым телефоном,PASS,"У A три заказа, у B с тем же телефоном пусто.",evidence/55-account-b-orders.jpg; evidence/55-account-b-orders.xml
+A011,Авторизация и роли,Вход с неверным паролем,PASS,,evidence/57-wrong-login.jpg; evidence/57-wrong-login.xml
+A012,Авторизация и роли,Повторный вход покупателя с правильным паролем,PASS,,evidence/57b-login-success.jpg; evidence/57b-login-success.xml
+A013,Авторизация и роли,"ADMIN может просматривать каталог, но не оформить заказ CUSTOMER",PASS,,evidence/104-admin-checkout-denied.jpg; evidence/104-admin-checkout-denied.xml
+A014,Авторизация и роли,Реальное истечение JWT:401 очищает сессию и закрывает панель,PASS,"JWT ADMIN истёк естественно; PATCH вернул401, открыт вход с уведомлением.",evidence/107-current.jpg; evidence/107-current.xml
+A015,Авторизация и роли,Вход:пробелы вокруг email и регистр нормализуются,PASS,,
+A016,Авторизация и роли,Редактирование профиля требует входа,PASS,,evidence/145-guest-edit-profile.jpg; evidence/145-guest-edit-profile.xml
+A017,Авторизация и роли,"Корзина гостя доступна, оформление требует входа",PASS,,evidence/146-guest-checkout.jpg; evidence/146-guest-checkout.xml
+C001,Каталог поиск корзина избранное,Старт и выбор роли,PASS,,
+C002,Каталог поиск корзина избранное,Удаление последней позиции минусом и пустая корзина,PASS,,evidence/01-empty-cart.jpg; evidence/01-empty-cart.xml
+C003,Каталог поиск корзина избранное,Переход из пустой корзины в меню,PASS,,
+C004,Каталог поиск корзина избранное,Меню: сортировка цены вверх и вниз,PASS,"ASC:226,535,924,1120; DESC:4200,3500,3500,3345. Все видимые цены в нужном порядке.",evidence/03-menu-price-asc.jpg; evidence/03-menu-price-asc.xml; evidence/05-menu-price-desc.jpg; evidence/05-menu-price-desc.xml
+C005-All,Каталог поиск корзина избранное,Фильтр меню: All,PASS,"Чип переключён, каталог отображается.",evidence/menu-all.jpg; evidence/menu-all.xml
+C005-BIRTHDAY,Каталог поиск корзина избранное,Фильтр меню: BIRTHDAY,PASS,Все видимые карточки принадлежат выбранной категории.,evidence/menu-birthday.jpg; evidence/menu-birthday.xml
+C005-USUAL,Каталог поиск корзина избранное,Фильтр меню: USUAL,PASS,Все видимые карточки принадлежат выбранной категории.,evidence/menu-usual.jpg; evidence/menu-usual.xml
+C005-WEDDING,Каталог поиск корзина избранное,Фильтр меню: WEDDING,PASS,Все видимые карточки принадлежат выбранной категории.,evidence/06-wedding-menu.jpg; evidence/06-wedding-menu.xml
+C006,Каталог поиск корзина избранное,Поиск без учёта регистра по английскому названию,PASS,,evidence/07-search-en.jpg; evidence/07-search-en.xml
+C007,Каталог поиск корзина избранное,Поиск по русскому названию при английском интерфейсе,PASS,Единственный результат Медовик.,evidence/08-search-ru.jpg; evidence/08-search-ru.xml
+C008,Каталог поиск корзина избранное,Поиск: нет совпадений,PASS,,evidence/09-search-empty.jpg; evidence/09-search-empty.xml
+C009,Каталог поиск корзина избранное,Очистка поиска возвращает каталог,PASS,,
+C010,Каталог поиск корзина избранное,Фильтр до 2000,PASS,Сверено с API по всем видимым карточкам.,evidence/10-filter-budget.jpg; evidence/10-filter-budget.xml
+C011,Каталог поиск корзина избранное,Пересечение цены и шоколадного тега,PASS,Сверено с API по всем видимым карточкам.,evidence/11-filter-combined.jpg; evidence/11-filter-combined.xml
+C012,Каталог поиск корзина избранное,Пересечение несовместимых фильтров,PASS,,evidence/12-filter-empty.jpg; evidence/12-filter-empty.xml
+C013,Каталог поиск корзина избранное,"Быстрое добавление акции, snackbar и расчёт корзины",PASS,3300 −495 +300 =3105.,evidence/32-cart-promo.jpg; evidence/32-cart-promo.xml
+C014,Каталог поиск корзина избранное,Увеличение количества и пересчёт скидки,PASS,6600 −990 +300 =5910.,
+C015,Каталог поиск корзина избранное,Смена веса в корзине и бесплатная доставка,PASS,9900 −1485 +0 =8415.,evidence/34-cart-edit-weight.jpg; evidence/34-cart-edit-weight.xml
+C016,Каталог поиск корзина избранное,"Штучный товар: цена за штуку, без выбора веса, избранное",PASS,,evidence/43-bento-detail.jpg; evidence/43-bento-detail.xml
+C017,Каталог поиск корзина избранное,Штучный товар в корзине,PASS,,evidence/44-cart-piece.jpg; evidence/44-cart-piece.xml
+C018,Каталог поиск корзина избранное,Товар отображается в избранном,PASS,,evidence/47-favorites.jpg; evidence/47-favorites.xml
+C019,Каталог поиск корзина избранное,Удаление из избранного и пустое состояние,PASS,,evidence/48-favorites-empty.jpg; evidence/48-favorites-empty.xml
+C020,Каталог поиск корзина избранное,Карточка весового товара: цена при 2 кг,PASS,,evidence/49-product-weight.jpg; evidence/49-product-weight.xml
+C021,Каталог поиск корзина избранное,Сохранение избранного после перезапуска,PASS,,
+C022,Каталог поиск корзина избранное,История запросов после перезапуска,PASS,,evidence/51-recent-searches.jpg; evidence/51-recent-searches.xml
+C023,Каталог поиск корзина избранное,Очистка истории запросов,PASS,,
+C024,Каталог поиск корзина избранное,Удаление позиции из редактора корзины,PASS,,
+C025,Каталог поиск корзина избранное,Покупатель видит отключение акций продавцом,PASS,,evidence/99-customer-promos-off.jpg; evidence/99-customer-promos-off.xml
+C026,Каталог поиск корзина избранное,Серверные настройки продавца видны в покупательском интерфейсе,PASS,,evidence/102-customer-updated-contacts.jpg; evidence/102-customer-updated-contacts.xml; evidence/103-customer-updated-delivery.jpg; evidence/103-customer-updated-delivery.xml
+C027,Каталог поиск корзина избранное,Отдельная страница свадебной категории и сортировка,PASS,,evidence/112-category-wedding.jpg; evidence/112-category-wedding.xml; evidence/113-category-sort.jpg; evidence/113-category-sort.xml
+C028,Каталог поиск корзина избранное,Отдельная страница категории ко дню рождения,PASS,,evidence/114-category-birthday.jpg; evidence/114-category-birthday.xml
+C029,Каталог поиск корзина избранное,Отдельная страница обычных тортов,PASS,,evidence/115-category-usual.jpg; evidence/115-category-usual.xml
+C030,Каталог поиск корзина избранное,Пустая категория показывает пояснение и действие,GAP,"При ответе каталога[] категория открывает пустой экран с одним заголовком, без сообщения и кнопки.",evidence/119-empty-category.jpg; evidence/119-empty-category.xml
+C031,Каталог поиск корзина избранное,Удалённый товар в корзине сохраняет понятное состояние,FAIL,"Вместо названия UUID, цена0 ₽, единица1kg для бывшего штучного товара; редактор не открывается. Удалить можно минусом.",evidence/133-deleted-cake-in-cart.jpg; evidence/133-deleted-cake-in-cart.xml
+C032,Каталог поиск корзина избранное,Удалённый товар можно убрать из избранного,FAIL,"ID остаётся после перезапуска, счётчик1, но карточки/кнопки удаления нет.",evidence/134-deleted-favorite.jpg; evidence/134-deleted-favorite.xml
+C033,Каталог поиск корзина избранное,Корзина: верхняя граница количества100,PASS,Повторные плюсы не увеличивают значение выше100.,evidence/136-quantity-limit.jpg; evidence/136-quantity-limit.xml
+C034,Каталог поиск корзина избранное,Редактор корзины: количество не опускается ниже1,PASS,,
+C035,Каталог поиск корзина избранное,Промобаннер главной открывает актуальные акции,PASS,,evidence/139-banner-promos.jpg; evidence/139-banner-promos.xml
+C036,Каталог поиск корзина избранное,Отдельный фруктовый фильтр,PASS,,evidence/140-fruit-filter.jpg; evidence/140-fruit-filter.xml
+C037,Каталог поиск корзина избранное,Отдельный фильтр хитов продаж,PASS,,evidence/141-bestseller-filter.jpg; evidence/141-bestseller-filter.xml
+C038,Каталог поиск корзина избранное,Автопереключение карусели и переход в штучный товар,PASS,,
+C039,Каталог поиск корзина избранное,Недавно просмотренные товары на главной,PASS,,evidence/142-recently-viewed.jpg; evidence/142-recently-viewed.xml
+L001,Жизненный цикл и отображение,Возврат из фона сохраняет экран и сессию,PASS,,
+L002,Жизненный цикл и отображение,Шрифт200%: старт доступен в portrait,PASS,Скриншот визуально проверен: заголовки и кнопка помещаются.,evidence/121-large-font-splash.jpg; evidence/121-large-font-splash.xml
+L003,Жизненный цикл и отображение,Заставка в landscape: кнопка старта доступна,FAIL,"При2400×1080 видны только язык, анимация и MAS CAKE. Кнопки Get started нет; экран не прокручивается.",evidence/122-landscape-splash.jpg; evidence/122-landscape-splash.xml
+N001,Сеть и разрешения,Ошибка связи: отображение и восстановление через повтор,PASS,При временной ошибке Android показал Retry; Load store information восстановил данные. Причина сбоя не установлена.,evidence/19-current.jpg; evidence/19-current.xml; evidence/20-settings-retry.jpg; evidence/20-settings-retry.xml
+N002,Сеть и разрешения,Серверная ошибка500 в каталоге и повтор,PASS,После Retry каталог восстановился.,evidence/116-catalog-500.jpg; evidence/116-catalog-500.xml
+N003,Сеть и разрешения,Повреждённый JSON распознаётся как ошибка ответа API,FAIL,Прокси вернул200 с невалидным JSON; приложение ошибочно сообщает о проблеме подключения.,evidence/117-malformed-response.jpg; evidence/117-malformed-response.xml
+N004,Сеть и разрешения,Лимит запросов429 отображается отдельно,PASS,,evidence/118-rate-limit.jpg; evidence/118-rate-limit.xml
+N005,Сеть и разрешения,Android без Wi-Fi и мобильной сети,PASS,,evidence/120-offline.jpg; evidence/120-offline.xml
+N006,Сеть и разрешения,Восстановление после offline через повтор и обновление,PASS,"Сеть включена, профиль и каталог восстановились без потери сессии.",evidence/124-network-restored.jpg; evidence/124-network-restored.xml
+N007,Сеть и разрешения,Отказ в разрешении локальной сети обрабатывается,PASS,,evidence/126-local-permission-denied.jpg; evidence/126-local-permission-denied.xml
+N008,Сеть и разрешения,Из экрана отказа открываются настройки Android,PASS,,evidence/130-android-permissions.jpg; evidence/130-android-permissions.xml
+N009,Сеть и разрешения,Постоянный отказ: разрешение через настройки и возврат в приложение,PASS,,evidence/131-nearby-access.jpg; evidence/131-nearby-access.xml
+O001,Оформление и личные заказы,Оформление без адреса и даты заблокировано,PASS,,
+O002,Оформление и личные заказы,Оформление: поворот сохраняет экран и черновик,FAIL,"Поворот возвращает на заставку. После повторного входа в корзину пусты адрес, дата и пожелания.",evidence/36-checkout-before-rotate.jpg; evidence/36-checkout-before-rotate.xml; evidence/37-checkout-rotated.jpg; evidence/37-checkout-rotated.xml; evidence/38-checkout-after-rotate.jpg; evidence/38-checkout-after-rotate.xml
+O003,Оформление и личные заказы,Доставка: двойное нажатие создаёт один заказ и верные суммы,PASS,"Один заказ; subtotal9900, discount1485, delivery0, total8415.",evidence/39-delivery-success.jpg; evidence/39-delivery-success.xml
+O004,Оформление и личные заказы,Корзина очищается после подтверждённого заказа,PASS,,
+O005,Оформление и личные заказы,Покупатель: раскрытие полного заказа из истории,GAP,"Карточка не нажимается; нет адреса, даты выдачи, пожеланий и разбивки стоимости.",evidence/41-order-not-open.jpg; evidence/41-order-not-open.xml
+O006,Оформление и личные заказы,"Самовывоз: адрес не требуется, доставка бесплатна",PASS,,evidence/46-pickup-success.jpg; evidence/46-pickup-success.xml
+O007,Оформление и личные заказы,Оформление отклоняет прошедшую или неразбираемую дату,FAIL,"Заказ успешно принят с dateTime=""вчера в полночь""; календаря и проверки времени нет.",evidence/45-pickup-invalid-date.jpg; evidence/45-pickup-invalid-date.xml; evidence/46-pickup-success.jpg; evidence/46-pickup-success.xml
+O008,Оформление и личные заказы,Нехватка остатка: сервер отклоняет без создания заказа,PASS,11 шт при stock8; корзина и введённые поля сохранены.,evidence/50-stock-rejected.jpg; evidence/50-stock-rejected.xml
+O009,Оформление и личные заказы,Потеря ответа после создания заказа: блокировка черновика,PASS,Прокси получил HTTP201 и оборвал ответ. Android блокирует поля до проверки.,evidence/52-order-response-lost.jpg; evidence/52-order-response-lost.xml
+O010,Оформление и личные заказы,Неопределённая отправка сохраняется после завершения процесса,PASS,,evidence/53-pending-after-restart.jpg; evidence/53-pending-after-restart.xml
+O011,Оформление и личные заказы,Другой аккаунт меняет корзину при pending первого,PASS,,evidence/56-account-b-cart.jpg; evidence/56-account-b-cart.xml
+O012,Оформление и личные заказы,Повтор прежней отправки после смены аккаунтов без потери новой корзины,PASS,"Повтор вернул1044; новых заказов нет, изменённая корзина ×2 сохранена.",evidence/58-pending-replayed.jpg; evidence/58-pending-replayed.xml; evidence/59-new-cart-preserved.jpg; evidence/59-new-cart-preserved.xml
+O013,Оформление и личные заказы,"Идемпотентность: тот же ключ, тело и ID при повторе",PASS,"Проверено по журналу прокси:201→200, order1044.",fault-injection.jsonl
+O014,Оформление и личные заказы,Покупатель получает реальные выполненные и отменённые статусы,PASS,,evidence/110-customer-statuses.jpg; evidence/110-customer-statuses.xml
+O015,Оформление и личные заказы,Ручное обновление личных заказов,PASS,,
+O016,Оформление и личные заказы,История заказов сохраняет единицу штучного товара,FAIL,"Bento Cake продан за штуку, но в Мои заказы указан как1 kg ×1.",evidence/110-customer-statuses.jpg; evidence/110-customer-statuses.xml
+O017,Оформление и личные заказы,Общая акция выключена:скидка не применяется к onPromo товару,PASS,"3300+450=3750, discount0.",
+O018,Оформление и личные заказы,"Несколько товаров, разные веса, платная доставка и выключенная акция",PASS,,evidence/128-mixed-order-success.jpg; evidence/128-mixed-order-success.xml
+O019,Оформление и личные заказы,Бесплатная доставка ровно от порога до скидки,PASS,"Subtotal7000, discount1050, total5950: доставка0, хотя после скидки сумма ниже7000.",evidence/135-free-shipping-threshold.jpg; evidence/135-free-shipping-threshold.xml
+O020,Оформление и личные заказы,До подтверждения видна окончательная сумма заказа,GAP,"На checkout суммы нет, она возвращается только после создания заказа. Нужны quote API и подтверждение суммы.",evidence/137-checkout-no-total.jpg; evidence/137-checkout-no-total.xml
+O021,Оформление и личные заказы,Сервер подтверждает порог7000 до скидки в реальном заказе,PASS,,evidence/138-threshold-order-success.jpg; evidence/138-threshold-order-success.xml
+P001,Профиль настройки клиента,Условия доставки и контакты из серверных настроек,PASS,,evidence/14-delivery-terms.jpg; evidence/14-delivery-terms.xml; evidence/15-contacts.jpg; evidence/15-contacts.xml
+P002,Профиль настройки клиента,Профиль: неверные поля не сохраняются,PASS,,evidence/26-profile-invalid.jpg; evidence/26-profile-invalid.xml
+P003,Профиль настройки клиента,"Профиль: Unicode, форматированный телефон, сохранение API",PASS,,evidence/27-profile-saved.jpg; evidence/27-profile-saved.xml
+P004,Профиль настройки клиента,Переключение языка и тёмной темы,PASS,,evidence/28-settings-ru-dark.jpg; evidence/28-settings-ru-dark.xml
+P005,Профиль настройки клиента,"Сессия, язык и тема после перезапуска процесса",PASS,,evidence/29-restart-ru-dark.jpg; evidence/29-restart-ru-dark.xml
+P006,Профиль настройки клиента,Конфликт email при изменении профиля не перезаписывает данные,PASS,,evidence/111-profile-email-conflict.jpg; evidence/111-profile-email-conflict.xml
+S001,Панель продавца,Вход серверным ADMIN и загрузка dashboard,PASS,,evidence/61-admin-dashboard.jpg; evidence/61-admin-dashboard.xml
+S002,Панель продавца,Отмена заказа: отказ в диалоге не меняет статус,PASS,,
+S003,Панель продавца,"Отмена: возврат остатка один раз, повторная отмена скрыта",PASS,,evidence/64-cancelled-order.jpg; evidence/64-cancelled-order.xml
+S004,Панель продавца,Самовывоз: NEW → PREPARING → COMPLETED,PASS,,evidence/65-pickup-preparing.jpg; evidence/65-pickup-preparing.xml; evidence/66-pickup-completed.jpg; evidence/66-pickup-completed.xml
+S005,Панель продавца,Доставка: NEW → PREPARING → OUT_FOR_DELIVERY → COMPLETED,PASS,,evidence/67-delivery-out.jpg; evidence/67-delivery-out.xml; evidence/68-delivery-completed.jpg; evidence/68-delivery-completed.xml
+S006,Панель продавца,История: фильтр выполненных,PASS,,evidence/70-history-completed.jpg; evidence/70-history-completed.xml
+S007,Панель продавца,История: фильтр отменённых,PASS,,evidence/71-history-cancelled.jpg; evidence/71-history-cancelled.xml
+S008,Панель продавца,История: Сегодня / Неделя / Всё время для сегодняшних заказов,PASS,Архивные даты вне диапазона в текущих данных отсутствуют.,
+S009,Панель продавца,"Аналитика: выручка после отмены, график, популярные позиции",PASS,"API todayRevenue=10693, cancelled1, completed2.",evidence/72-analytics.jpg; evidence/72-analytics.xml
+S010,Панель продавца,Клиенты: отдельные записи и суммы с учётом отмены,PASS,,evidence/73-customers.jpg; evidence/73-customers.xml
+S011,Панель продавца,Кнопка SMS открывает системное приложение без отправки,PASS,,evidence/74-sms-composer.jpg; evidence/74-sms-composer.xml
+S012,Панель продавца,Позвонить открывает номер в наборе без совершения звонка,PASS,,evidence/75-dialer.jpg; evidence/75-dialer.xml
+S013,Панель продавца,Создание пустого товара заблокировано,PASS,,evidence/76-new-cake-empty.jpg; evidence/76-new-cake-empty.xml
+S014,Панель продавца,Цена выше 1 000 000 блокирует сохранение,PASS,,
+S015,Панель продавца,"Создание товара с JPEG, двумя языками, ценой и остатком",PASS,,evidence/79-cake-created.jpg; evidence/79-cake-created.xml
+S016,Панель продавца,Dashboard показывает предупреждение о малом остатке,PASS,,evidence/80-low-stock-dashboard.jpg; evidence/80-low-stock-dashboard.xml
+S017,Панель продавца,"WebP отклонён, сохранённое фото не заменено",PASS,,evidence/81-webp-rejected.jpg; evidence/81-webp-rejected.xml
+S018,Панель продавца,JPEG размером24 МиБ отклонён до сохранения,PASS,,evidence/82-large-image-rejected.jpg; evidence/82-large-image-rejected.xml
+S019,Панель продавца,Замена фотографии на PNG,PASS,,
+S020,Панель продавца,"Редактирование цены, нулевого остатка, штучного режима и тегов",PASS,,
+S021,Панель продавца,Нулевой остаток отображается как недоступность на dashboard,PASS,,evidence/88-out-stock-dashboard.jpg; evidence/88-out-stock-dashboard.xml
+S022,Панель продавца,Повтор создания товара после потерянного ответа не создаёт дубль,FAIL,"После первого POST сервер создал товар, ответ потерян. Повтор Save cake создал второй UUID с теми же данными.",evidence/89-cake-create-response-lost.jpg; evidence/89-cake-create-response-lost.xml; evidence/90-duplicate-cake-created.jpg; evidence/90-duplicate-cake-created.xml; duplicate-cakes.json
+S023,Панель продавца,Неверное время работы не сохраняется,PASS,,evidence/94-settings-invalid-time.jpg; evidence/94-settings-invalid-time.xml
+S024,Панель продавца,Закрытие раньше открытия блокируется,PASS,,
+S025,Панель продавца,Ошибка500 при сохранении настроек не показывает успешный результат,PASS,,evidence/95-settings-save-failed.jpg; evidence/95-settings-save-failed.xml
+S026,Панель продавца,"Сохранение часов, доставки, порога и контакта",PASS,,evidence/96-settings-saved.jpg; evidence/96-settings-saved.xml
+S027,Панель продавца,Включение акции для конкретного товара через PATCH,PASS,,
+S028,Панель продавца,Отключение общей акции,PASS,,
+S029,Панель продавца,Границы скидки5/50 и возврат15 процентов,PASS,,evidence/100-slider-max.jpg; evidence/100-slider-max.xml; evidence/98-promo-off-15.jpg; evidence/98-promo-off-15.xml
+S030,Панель продавца,Переключатель доступности не восстанавливает остаток,PASS,"available=true, stock=0: заказать по-прежнему нельзя.",
+S031,Панель продавца,Пополнение остатка товара,PASS,,
+S032,Панель продавца,Отмена смешанного заказа возвращает остатки обеих позиций,PASS,,
+S033,Панель продавца,JPEG больше25 мегапикселей отклоняется сервером,PASS,"6000×5001,470127 байт; HTTP400.",evidence/132-over25mp-rejected.jpg; evidence/132-over25mp-rejected.xml
+S034,Панель продавца,Отмена удаления товара не меняет каталог,PASS,,
+S035,Панель продавца,Удаление товара исключает его из каталога,PASS,,
+S036,Панель продавца,Тестовые дубли удалены через панель,PASS,,
+S037,Панель продавца,Настройки магазина и акция возвращены к исходным значениям,PASS,,
+S038,Панель продавца,Пороговый тестовый заказ отменён с возвратом остатка,PASS,,
+S039,Панель продавца,Русский язык панели продавца,PASS,,evidence/143-admin-russian.jpg; evidence/143-admin-russian.xml
+S040,Панель продавца,Выход из панели продавца очищает доступ,PASS,,

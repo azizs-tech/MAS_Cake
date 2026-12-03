@@ -1,0 +1,26 @@
+[
+  {
+    "name": "com.example.mas_cake1.StateRestorationTest",
+    "tests": "6",
+    "failures": "0",
+    "errors": "0"
+  },
+  {
+    "name": "com.example.mas_cake1.data.remote.ErrorClassificationTest",
+    "tests": "15",
+    "failures": "0",
+    "errors": "0"
+  },
+  {
+    "name": "com.example.mas_cake1.ExampleUnitTest",
+    "tests": "1",
+    "failures": "0",
+    "errors": "0"
+  },
+  {
+    "name": "com.example.mas_cake1.data.LocalCartFavoritesRegressionTest",
+    "tests": "9",
+    "failures": "0",
+    "errors": "0"
+  }
+]

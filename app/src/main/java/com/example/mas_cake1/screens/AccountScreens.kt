@@ -31,12 +31,16 @@ import com.example.mas_cake1.ui.theme.tr
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.util.Patterns
+import kotlinx.coroutines.launch
 
 // ------------------------------------------------------------------ Edit profile (feature 10)
 
 @Composable
 fun EditProfileScreen(onBack: () -> Unit) {
     val settings = AppStore.settings
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { AppStore.clearOperationError() }
     var name by remember { mutableStateOf(settings.userName) }
     var phone by remember { mutableStateOf(settings.userPhone) }
     var email by remember { mutableStateOf(settings.userEmail) }
@@ -53,6 +57,7 @@ fun EditProfileScreen(onBack: () -> Unit) {
                     onValueChange = { v -> when (i) { 0 -> name = v; 1 -> phone = v; else -> email = v } },
                     label = { Text(label) },
                     singleLine = true,
+                    enabled = !AppStore.isBusy("profile"),
                     keyboardOptions = KeyboardOptions(keyboardType = kb),
                     shape = RoundedCornerShape(12.dp),
                     colors = masTextFieldColors(),
@@ -60,9 +65,10 @@ fun EditProfileScreen(onBack: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(12.dp))
-            PrimaryButton(tr("Save", "Сохранить"), enabled = name.isNotBlank(), onClick = {
-                AppStore.updateSettings { it.copy(userName = name.trim(), userPhone = phone.trim(), userEmail = email.trim()) }
-                onBack()
+            OperationError(AppStore.operationError)
+            PrimaryButton(tr("Save", "Сохранить"), enabled = !AppStore.isBusy("profile") && name.isNotBlank() &&
+                (com.example.mas_cake1.data.validPhone(phone) || (phone.isBlank() && settings.userPhone.isBlank())) && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches(), onClick = {
+                scope.launch { if (AppStore.saveProfile(name, phone, email)) onBack() }
             })
         }
     }
@@ -72,24 +78,52 @@ fun EditProfileScreen(onBack: () -> Unit) {
 
 @Composable
 fun FavoritesScreen(onBack: () -> Unit, onOpenCake: (String) -> Unit) {
-    val cakes = AppStore.favorites.mapNotNull { AppStore.cake(it) }
-    Scaffold(topBar = { BackTopBar(tr("Favorites", "Избранное"), onBack) }, containerColor = Mas.colors.background) { padding ->
-        if (cakes.isEmpty()) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState(
-                    tr("No favorites yet", "Пока нет избранного"),
-                    tr("Tap the ♡ on any cake to save it here.", "Нажмите ♡ на любом торте, чтобы сохранить его здесь.")
-                )
-            }
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                items(cakes, key = { it.id }) { cake -> CakeGridCard(cake, onClick = { onOpenCake(cake.id) }) }
+    val favorites = AppStore.favorites.toList()
+    val catalogConfirmed = AppStore.catalogState.loaded && !AppStore.catalogState.loading && AppStore.catalogState.error == null
+    Scaffold(topBar = { BackTopBar(tr("Favorites", "Избранное"), onBack) {
+        TextButton(onClick = AppStore::refreshCatalog, enabled = !AppStore.catalogState.loading) { Text(tr("Refresh", "Обновить")) }
+    } }, containerColor = Mas.colors.background) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            if (AppStore.catalogState.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            Box(Modifier.padding(horizontal = 16.dp)) { OperationError(AppStore.catalogState.error) }
+            if (favorites.isEmpty()) {
+                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    EmptyState(
+                        tr("No favorites yet", "Пока нет избранного"),
+                        tr("Tap the ♡ on any cake to save it here.", "Нажмите ♡ на любом торте, чтобы сохранить его здесь.")
+                    )
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(favorites, key = { it }) { id ->
+                        val cake = AppStore.cake(id)
+                        if (cake != null) CakeGridCard(cake, onClick = { onOpenCake(cake.id) })
+                        else Card(colors = CardDefaults.cardColors(containerColor = Mas.colors.surface), shape = RoundedCornerShape(16.dp)) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(
+                                    if (catalogConfirmed) tr("Saved cake unavailable", "Сохранённый торт недоступен")
+                                    else tr("Availability not confirmed", "Доступность не подтверждена"),
+                                    fontWeight = FontWeight.Bold, color = Mas.colors.text
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    if (catalogConfirmed) tr("This cake is not in the current catalog.", "Этого торта нет в текущем каталоге.")
+                                    else tr("Refresh the catalog to check this saved cake.", "Обновите каталог, чтобы проверить сохранённый торт."),
+                                    fontSize = 13.sp, color = Mas.colors.textMuted
+                                )
+                                TextButton(onClick = { AppStore.removeFavorite(id) }) {
+                                    Text(tr("Remove from favorites", "Удалить из избранного"))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -98,13 +132,16 @@ fun FavoritesScreen(onBack: () -> Unit, onOpenCake: (String) -> Unit) {
 // ------------------------------------------------------------------ My orders
 
 @Composable
-fun MyOrdersScreen(onBack: () -> Unit) {
+fun MyOrdersScreen(onBack: () -> Unit, onOpenOrder: (Long) -> Unit = {}) {
     val en = LocalEnglish.current
-    val phone = AppStore.settings.userPhone
-    val myOrders = AppStore.orders.filter { phone.isNotBlank() && it.phone == phone }
+    LaunchedEffect(AppStore.user?.id) { AppStore.refreshMyOrders() }
+    val myOrders = AppStore.myOrders
     val dateFormat = remember { SimpleDateFormat("dd.MM.yyyy, HH:mm", Locale.getDefault()) }
 
-    Scaffold(topBar = { BackTopBar(tr("My orders", "Мои заказы"), onBack) }, containerColor = Mas.colors.background) { padding ->
+    Scaffold(topBar = { BackTopBar(tr("My orders", "Мои заказы"), onBack) {
+        TextButton(onClick = AppStore::refreshMyOrders, enabled = !AppStore.myOrdersState.loading) { Text(tr("Refresh", "Обновить")) }
+    } }, containerColor = Mas.colors.background) { padding ->
+        RemoteContent(AppStore.myOrdersState, AppStore::refreshMyOrders, Modifier.padding(padding)) {
         if (myOrders.isEmpty()) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(tr("No orders yet", "Заказов пока нет"), tr("Your orders will appear here.", "Здесь появятся ваши заказы."))
@@ -112,26 +149,12 @@ fun MyOrdersScreen(onBack: () -> Unit) {
         } else {
             LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(myOrders, key = { it.id }) { order ->
-                    Card(colors = CardDefaults.cardColors(containerColor = Mas.colors.surface), shape = RoundedCornerShape(16.dp)) {
-                        Column(Modifier.padding(16.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(tr("Order #${order.id}", "Заказ №${order.id}"), fontWeight = FontWeight.Bold, color = Mas.colors.text, fontSize = 17.sp, modifier = Modifier.weight(1f))
-                                StatusChip(order.status)
-                            }
-                            Text(dateFormat.format(Date(order.createdAt)), color = Mas.colors.textMuted, fontSize = 13.sp)
-                            Spacer(Modifier.height(8.dp))
-                            order.items.forEach { item ->
-                                val title = AppStore.cake(item.cakeId)?.name(en) ?: item.name
-                                Text("• $title, ${formatKg(item.weightKg, en)} ×${item.quantity}", color = Mas.colors.text, fontSize = 14.sp)
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Text(formatRub(order.total), fontWeight = FontWeight.Bold, color = Mas.colors.accent)
-                        }
-                    }
+                    CustomerOrderCard(order, onClick = { onOpenOrder(order.id) })
                 }
             }
         }
     }
+}
 }
 
 // ------------------------------------------------------------------ Settings (feature 13: dark mode)
@@ -151,7 +174,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                 Icon(Icons.Default.Notifications, null, tint = Mas.colors.accent)
                 Spacer(Modifier.width(16.dp))
                 Text(
-                    tr("Order notifications are sent 10 seconds after you place an order.", "Уведомление о заказе приходит через 10 секунд после оформления."),
+                    tr("Order statuses come from the server. Refresh My orders to see updates.", "Статусы приходят с сервера. Обновите «Мои заказы», чтобы увидеть изменения."),
                     color = Mas.colors.textMuted, fontSize = 14.sp
                 )
             }

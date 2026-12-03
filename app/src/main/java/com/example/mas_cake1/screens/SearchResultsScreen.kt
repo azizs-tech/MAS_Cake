@@ -28,7 +28,6 @@ import com.example.mas_cake1.ui.components.masChipColors
 import com.example.mas_cake1.ui.components.masTextFieldColors
 import com.example.mas_cake1.ui.theme.Mas
 import com.example.mas_cake1.ui.theme.tr
-import kotlinx.coroutines.delay
 
 private fun Cake.matches(filter: String): Boolean = when (filter) {
     SearchFilters.UNDER_2000 -> pricePerKg < 2000
@@ -48,11 +47,9 @@ fun SearchResultsScreen(
     var query by remember { mutableStateOf(initialQuery) }
     var appliedQuery by remember { mutableStateOf(initialQuery) }
     val filters = remember { mutableStateListOf<String>().apply { if (initialFilter.isNotEmpty()) add(initialFilter) } }
-    var loading by remember { mutableStateOf(true) }
+    val loading = AppStore.catalogState.loading
     val focusManager = LocalFocusManager.current
 
-    // Show the shimmer for 1 second every time the search changes.
-    LaunchedEffect(appliedQuery, filters.toList()) { loading = true; delay(1000); loading = false }
 
     // Search both English and Russian names, so "медовик" and "honey" both work.
     val results = AppStore.cakes.filter { cake ->

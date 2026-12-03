@@ -1,6 +1,5 @@
 package com.example.mas_cake1.ui.screens.admin
 
-import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -43,7 +42,7 @@ import com.example.mas_cake1.ui.theme.LocalEnglish
 import com.example.mas_cake1.ui.theme.Mas
 import com.example.mas_cake1.ui.theme.Strawberry
 import com.example.mas_cake1.ui.theme.tr
-import java.io.File
+import kotlinx.coroutines.launch
 
 // ------------------------------------------------------------------ All cakes + availability toggle (features 9, 10)
 
@@ -51,7 +50,7 @@ import java.io.File
 fun AdminCakesContent(onEditCake: (String) -> Unit, onAddCake: () -> Unit, onOpenPromo: () -> Unit) {
     val en = LocalEnglish.current
     var category by remember { mutableStateOf<CakeCategory?>(null) }
-    val cakes = AppStore.cakes.filter { category == null || it.category == category }
+    val cakes = AppStore.adminCakes.filter { category == null || it.category == category }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -60,7 +59,7 @@ fun AdminCakesContent(onEditCake: (String) -> Unit, onAddCake: () -> Unit, onOpe
                     Column(Modifier.weight(1f)) {
                         Text(tr("Cakes", "Торты"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text)
                         Text(
-                            tr("${AppStore.cakes.count { it.canOrder }} of ${AppStore.cakes.size} available", "В наличии ${AppStore.cakes.count { it.canOrder }} из ${AppStore.cakes.size}"),
+                            tr("${AppStore.adminCakes.count { it.canOrder }} of ${AppStore.adminCakes.size} available", "В наличии ${AppStore.adminCakes.count { it.canOrder }} из ${AppStore.adminCakes.size}"),
                             color = Mas.colors.textMuted, fontSize = 14.sp
                         )
                     }
@@ -102,7 +101,8 @@ fun AdminCakesContent(onEditCake: (String) -> Unit, onAddCake: () -> Unit, onOpe
                         }
                         // Instant "Out of stock" switch
                         Switch(
-                            checked = cake.canOrder,
+                            checked = cake.available,
+                            enabled = !AppStore.isBusy("cake:${cake.id}"),
                             onCheckedChange = { AppStore.setAvailable(cake.id, it) },
                             colors = SwitchDefaults.colors(checkedTrackColor = Mas.colors.primary, checkedThumbColor = Mas.colors.onPrimary)
                         )
@@ -123,21 +123,12 @@ fun AdminCakesContent(onEditCake: (String) -> Unit, onAddCake: () -> Unit, onOpe
 
 // ------------------------------------------------------------------ Add / Edit cake form (feature 11)
 
-/** Copies the picked photo into the app's own storage so it keeps working after restarts. */
-private fun copyImageToAppStorage(context: Context, uri: Uri): String? = try {
-    val dir = File(context.filesDir, "cake_images").apply { mkdirs() }
-    val file = File(dir, "cake_${System.currentTimeMillis()}.jpg")
-    context.contentResolver.openInputStream(uri)?.use { input -> file.outputStream().use { input.copyTo(it) } }
-    file.absolutePath
-} catch (e: Exception) {
-    null
-}
-
 @Composable
 fun AdminCakeEditScreen(cakeId: String, onBack: () -> Unit) {
     val en = LocalEnglish.current
-    val context = LocalContext.current
-    val existing = remember(cakeId) { AppStore.cake(cakeId) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(cakeId) { AppStore.clearOperationError() }
+    val existing = remember(cakeId) { AppStore.adminCake(cakeId) }
     val isNew = existing == null
 
     var nameEn by remember { mutableStateOf(existing?.nameEn ?: "") }
@@ -149,18 +140,18 @@ fun AdminCakeEditScreen(cakeId: String, onBack: () -> Unit) {
     var descEn by remember { mutableStateOf(existing?.descEn ?: "") }
     var descRu by remember { mutableStateOf(existing?.descRu ?: "") }
     val tags = remember { mutableStateListOf<CakeTag>().apply { existing?.tags?.let { addAll(it) } } }
-    var imagePath by remember { mutableStateOf(existing?.imagePath ?: "") }
+    var selectedImage by remember { mutableStateOf<Uri?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) copyImageToAppStorage(context, uri)?.let { imagePath = it }
+        if (uri != null) selectedImage = uri
     }
 
-    val priceInt = price.toIntOrNull()
-    val canSave = nameEn.isNotBlank() && priceInt != null && priceInt > 0
+    val priceInt = price.toLongOrNull()
+    val canSave = nameEn.isNotBlank() && nameRu.isNotBlank() && priceInt != null && priceInt in 1..1_000_000 && stock.toIntOrNull() in 0..1_000_000 && !AppStore.isBusy("cake:$cakeId")
 
     // Preview of the cake as it will look (uses the same image component as the customer app).
-    val preview = (existing ?: Cake(id = "", nameEn = "", nameRu = "", category = category, pricePerKg = 0)).copy(imagePath = imagePath)
+    val preview = (existing ?: Cake(id = "", nameEn = "", nameRu = "", category = category, pricePerKg = 0))
 
     Scaffold(
         topBar = {
@@ -183,8 +174,8 @@ fun AdminCakeEditScreen(cakeId: String, onBack: () -> Unit) {
                     .border(2.dp, Mas.colors.divider, RoundedCornerShape(18.dp))
                     .clickable { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             ) {
-                if (imagePath.isNotEmpty() || (existing?.imageKey?.isNotEmpty() == true)) {
-                    CakeImage(preview, Modifier.fillMaxSize())
+                if (selectedImage != null || existing?.imageKey?.isNotEmpty() == true || existing?.imageUrl?.isNotEmpty() == true) {
+                    CakeImage(preview, Modifier.fillMaxSize(), previewUri = selectedImage)
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f)))))
                     Row(Modifier.align(Alignment.BottomStart).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.Image, null, tint = Color.White)
@@ -231,10 +222,12 @@ fun AdminCakeEditScreen(cakeId: String, onBack: () -> Unit) {
             FormField(descRu, { descRu = it }, tr("Description (Russian)", "Описание (рус.)"), singleLine = false)
 
             Spacer(Modifier.height(4.dp))
+            OperationError(AppStore.operationError)
             PrimaryButton(tr("Save cake", "Сохранить торт"), enabled = canSave, onClick = {
                 val stockInt = stock.toIntOrNull() ?: 0
                 val base = existing ?: Cake(id = AppStore.newCakeId(), nameEn = "", nameRu = "", category = category, pricePerKg = 0)
-                AppStore.upsertCake(
+                scope.launch {
+                if (AppStore.upsertCake(
                     base.copy(
                         nameEn = nameEn.trim(),
                         nameRu = nameRu.trim().ifBlank { nameEn.trim() },
@@ -245,11 +238,10 @@ fun AdminCakeEditScreen(cakeId: String, onBack: () -> Unit) {
                         isPerPiece = perPiece,
                         descEn = descEn.trim(),
                         descRu = descRu.trim(),
-                        tags = tags.toSet(),
-                        imagePath = imagePath
-                    )
-                )
-                onBack()
+                        tags = tags.toSet()
+                    ), selectedImage
+                )) onBack()
+                }
             })
             if (priceInt == null && price.isNotEmpty()) Text(tr("Enter a valid price", "Введите цену"), color = Strawberry)
             Spacer(Modifier.height(12.dp))
@@ -261,7 +253,7 @@ fun AdminCakeEditScreen(cakeId: String, onBack: () -> Unit) {
             onDismissRequest = { confirmDelete = false },
             title = { Text(tr("Delete ${existing.name(en)}?", "Удалить «${existing.name(en)}»?")) },
             text = { Text(tr("Customers will no longer see this cake.", "Клиенты больше не увидят этот торт.")) },
-            confirmButton = { TextButton(onClick = { AppStore.deleteCake(existing.id); confirmDelete = false; onBack() }) { Text(tr("Delete", "Удалить"), color = Strawberry) } },
+            confirmButton = { TextButton(enabled = !AppStore.isBusy("cake:$cakeId"), onClick = { scope.launch { if (AppStore.deleteCake(existing.id)) { confirmDelete = false; onBack() } } }) { Text(tr("Delete", "Удалить"), color = Strawberry) } },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel", "Отмена")) } },
             containerColor = Mas.colors.surface
         )
@@ -294,12 +286,16 @@ private fun FormField(
 
 @Composable
 fun AdminPromoScreen(onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { AppStore.clearOperationError(); AppStore.refreshSettings(); AppStore.refreshAdminCakes() }
     val en = LocalEnglish.current
     val settings = AppStore.settings
     var percent by remember { mutableFloatStateOf(settings.discountPercent.toFloat()) }
 
     Scaffold(topBar = { BackTopBar(tr("Promo & discount", "Акции и скидки"), onBack) }, containerColor = Mas.colors.background) { padding ->
+        RemoteContent(combineStates(AppStore.settingsState, AppStore.adminCakesState), { AppStore.refreshSettings(); AppStore.refreshAdminCakes() }, Modifier.padding(padding)) {
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { OperationError(AppStore.operationError) }
             // Live preview of the home banner
             item {
                 Box(
@@ -324,7 +320,8 @@ fun AdminPromoScreen(onBack: () -> Unit) {
                             Text(tr("Promotion active", "Акция включена"), fontWeight = FontWeight.Bold, color = Mas.colors.text, modifier = Modifier.weight(1f))
                             Switch(
                                 checked = settings.promoEnabled,
-                                onCheckedChange = { v -> AppStore.updateSettings { it.copy(promoEnabled = v) } },
+                                onCheckedChange = { v -> scope.launch { AppStore.saveBusinessSettings(AppStore.settings.copy(promoEnabled = v)) } },
+                                enabled = !AppStore.isBusy("settings"),
                                 colors = SwitchDefaults.colors(checkedTrackColor = Mas.colors.primary, checkedThumbColor = Mas.colors.onPrimary)
                             )
                         }
@@ -333,7 +330,8 @@ fun AdminPromoScreen(onBack: () -> Unit) {
                         Slider(
                             value = percent,
                             onValueChange = { percent = it },
-                            onValueChangeFinished = { AppStore.updateSettings { it.copy(discountPercent = percent.toInt()) } },
+                            onValueChangeFinished = { scope.launch { AppStore.saveBusinessSettings(AppStore.settings.copy(discountPercent = percent.toInt())) } },
+                            enabled = !AppStore.isBusy("settings"),
                             valueRange = 5f..50f,
                             steps = 8,
                             colors = SliderDefaults.colors(thumbColor = Mas.colors.primary, activeTrackColor = Mas.colors.primary)
@@ -346,7 +344,7 @@ fun AdminPromoScreen(onBack: () -> Unit) {
                 SectionTitle(tr("Cakes in the promotion", "Торты в акции"))
                 Text(tr("The discount only applies to these cakes.", "Скидка действует только на эти торты."), color = Mas.colors.textMuted, fontSize = 13.sp)
             }
-            items(AppStore.cakes, key = { it.id }) { cake ->
+            items(AppStore.adminCakes, key = { it.id }) { cake ->
                 Row(
                     Modifier.fillMaxWidth().background(Mas.colors.surface, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -359,6 +357,7 @@ fun AdminPromoScreen(onBack: () -> Unit) {
                     }
                     Checkbox(
                         checked = cake.onPromo,
+                        enabled = !AppStore.isBusy("cake:${cake.id}"),
                         onCheckedChange = { AppStore.setOnPromo(cake.id, it) },
                         colors = CheckboxDefaults.colors(checkedColor = Mas.colors.primary, checkmarkColor = Mas.colors.onPrimary)
                     )
@@ -366,4 +365,5 @@ fun AdminPromoScreen(onBack: () -> Unit) {
             }
         }
     }
+}
 }

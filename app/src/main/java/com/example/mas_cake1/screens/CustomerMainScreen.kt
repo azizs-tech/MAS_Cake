@@ -11,6 +11,9 @@ import com.example.mas_cake1.data.AppStore
 import com.example.mas_cake1.data.CakeCategory
 import com.example.mas_cake1.ui.theme.Mas
 import com.example.mas_cake1.ui.theme.tr
+import com.example.mas_cake1.data.remote.LoadState
+import com.example.mas_cake1.ui.components.RemoteContent
+import com.example.mas_cake1.ui.components.combineStates
 import kotlinx.coroutines.launch
 
 @Composable
@@ -50,6 +53,10 @@ fun CustomerMainScreen(
         tr("Profile", "Профиль") to Icons.Outlined.Person
     )
     val cartCount = AppStore.cartCount
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == 4) { if (AppStore.user != null) AppStore.refreshProfile() }
+        else { AppStore.refreshCatalog(); AppStore.refreshSettings() }
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -79,6 +86,11 @@ fun CustomerMainScreen(
         containerColor = Mas.colors.background
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
+            val state = if (selectedTab == 3 || selectedTab == 4) LoadState(loaded = true)
+                else combineStates(AppStore.catalogState, AppStore.settingsState)
+            RemoteContent(state, onRetry = {
+                if (selectedTab == 4) AppStore.refreshProfile() else { AppStore.refreshCatalog(); AppStore.refreshSettings() }
+            }) {
             when (selectedTab) {
                 0 -> HomeScreen(
                     onCategorySelected = onOpenCategory,
@@ -97,6 +109,7 @@ fun CustomerMainScreen(
                     onSettings = onSettings,
                     onLogout = onLogout
                 )
+            }
             }
         }
     }

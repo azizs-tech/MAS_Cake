@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -106,13 +107,10 @@ fun HomeScreen(
                 listOf(ChocolateBrown, Color(0xFF7A4B3A)), "🚚", onOpenPromos
             )
         )
-        add(
-            PromoSlide(
-                tr("New: Bento cakes", "Новинка: бенто-торты"),
-                tr("A little cake just for you", "Маленький торт только для вас"),
-                listOf(Pistachio, Color(0xFF8DB86B)), "🎁", { onOpenCake("bento") }
-            )
-        )
+        AppStore.cakes.firstOrNull { it.isPerPiece }?.let { cake ->
+            add(PromoSlide(cake.name(en), tr("A little cake just for you", "Маленький торт только для вас"),
+                listOf(Pistachio, Color(0xFF8DB86B)), "🎁", { onOpenCake(cake.id) }))
+        }
     }
     val pagerState = rememberPagerState(pageCount = { slides.size })
     LaunchedEffect(pagerState, slides.size) {
@@ -136,6 +134,9 @@ fun HomeScreen(
                 Column(Modifier.weight(1f)) {
                     Text(greeting, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text)
                     Text(tr("What are we celebrating?", "Что будем праздновать?"), fontSize = 16.sp, color = Mas.colors.textMuted)
+                }
+                IconButton(onClick = { AppStore.refreshCatalog(); AppStore.refreshSettings() }) {
+                    Icon(Icons.Default.Refresh, contentDescription = tr("Refresh", "Обновить"), tint = Mas.colors.text)
                 }
                 LanguageToggle(onLanguageToggle)
             }

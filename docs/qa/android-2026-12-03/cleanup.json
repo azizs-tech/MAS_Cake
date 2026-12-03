@@ -1,0 +1,73 @@
+{
+  "settingsRestored": true,
+  "testCakesDeleted": true,
+  "catalogCount": 20,
+  "extraQaAdminDeleted": true,
+  "originalCatalogChanges": [
+    {
+      "id": "2a30f22a-96af-52d3-ab4c-506f3a352ddd",
+      "name": "Honey Cake (Medovik)",
+      "changes": {
+        "stock": {
+          "before": 10,
+          "after": 8
+        }
+      }
+    },
+    {
+      "id": "bd4c5171-0318-5546-83d5-12a34b910244",
+      "name": "Bento Cake",
+      "changes": {
+        "stock": {
+          "before": 10,
+          "after": 9
+        }
+      }
+    }
+  ],
+  "testOrders": [
+    {
+      "id": 1046,
+      "status": "CANCELLED",
+      "total": 5950
+    },
+    {
+      "id": 1045,
+      "status": "CANCELLED",
+      "total": 4202
+    },
+    {
+      "id": 1044,
+      "status": "CANCELLED",
+      "total": 2278
+    },
+    {
+      "id": 1043,
+      "status": "COMPLETED",
+      "total": 2278
+    },
+    {
+      "id": 1042,
+      "status": "COMPLETED",
+      "total": 8415
+    }
+  ],
+  "testAccounts": [
+    "qa.android.20261203.a@example.com",
+    "qa.android.20261203.b@example.com"
+  ],
+  "originalLocalPreferencesRestored": true,
+  "originalCartRestored": true,
+  "appSessionIsGuest": true,
+  "proxyRestoredToNone": true,
+  "uploadedTestImagesDeleted": [
+    "/uploads/a6f40b2c-6fc2-434d-994f-84e5f1b31191.jpg",
+    "/uploads/1178a68a-c5b1-4da7-b049-d0522ae31e4b.png"
+  ],
+  "qaSmsDraftCleanup": {
+    "matchingDraftFound": false,
+    "matchingBodyCleared": false
+  },
+  "deviceTestMediaDeleted": true,
+  "automationImeRemoved": true
+}
