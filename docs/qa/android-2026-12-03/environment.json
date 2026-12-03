@@ -1,0 +1,20 @@
+{
+  "testedAt": "2026-12-03 Europe/Moscow",
+  "device": "Medium_Phone / sdk_gphone64_arm64",
+  "serial": "emulator-5554",
+  "os": "Android17",
+  "api": 37,
+  "abi": "arm64-v8a",
+  "resolution": "1080x2400; landscape2400x1080",
+  "densityDpi": 420,
+  "appId": "com.example.mas_cake1",
+  "versionName": "1.0",
+  "build": "debug",
+  "baseUrl": "http://10.0.2.2:8080/",
+  "hostBackend": "http://127.0.0.1:8080/",
+  "gitHead": "6a06842b5c957f38204e583808b9bf9139cd511b",
+  "worktreeDirty": true,
+  "debugApkSha256": "edf61660b8c4d6418110033056aa55d6cfbec86fa41b62bad926a44ae1d0e9a0",
+  "sourceManifest": "source-manifest.json",
+  "method": "Android UI via ADB/UIAutomator2; API readback for assertions; local HTTP fault proxy for dropped replies,500,429 and invalid JSON."
+}

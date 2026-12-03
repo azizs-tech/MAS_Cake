@@ -1,6 +1,6 @@
 package com.example.mas_cake1.data
 
-import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 enum class CakeCategory(val titleEn: String, val titleRu: String) {
     WEDDING("Wedding", "Свадебные"),
@@ -25,11 +25,10 @@ data class Cake(
     val nameRu: String,
     val category: CakeCategory,
     /** Price for 1 kg, or for one piece when [isPerPiece] is true. */
-    val pricePerKg: Int,
+    val pricePerKg: Long,
     /** Key of a built-in drawable (see CakeCatalog.drawableFor). Empty for admin-added cakes. */
     val imageKey: String = "",
-    /** Absolute path of an image picked by the admin and copied into app storage. */
-    val imagePath: String = "",
+    val imageUrl: String = "",
     val descEn: String = "",
     val descRu: String = "",
     val tags: Set<CakeTag> = emptySet(),
@@ -40,8 +39,8 @@ data class Cake(
 ) {
     fun name(english: Boolean) = if (english) nameEn else nameRu
     fun description(english: Boolean) = if (english) descEn else descRu
-    fun priceFor(weightKg: Double): Int =
-        if (isPerPiece) pricePerKg else (pricePerKg * weightKg).roundToInt()
+    fun priceFor(weightKg: Double): Long =
+        if (isPerPiece) pricePerKg else (pricePerKg * weightKg).roundToLong()
 
     val isLowStock get() = available && stock in 1..3
     val canOrder get() = available && stock > 0
@@ -50,8 +49,40 @@ data class Cake(
 data class CartItem(
     val cakeId: String,
     val weightKg: Double,
-    val quantity: Int = 1
+    val quantity: Int = 1,
+    val snapshot: CartProductSnapshot? = null
 )
+
+/** Last known product details remain readable when a product leaves the catalog. */
+data class CartProductSnapshot(
+    val nameEn: String,
+    val nameRu: String,
+    val isPerPiece: Boolean?,
+    val pricePerUnit: Long?
+) {
+    fun name(english: Boolean): String =
+        (if (english) nameEn.ifBlank { nameRu } else nameRu.ifBlank { nameEn })
+            .ifBlank { if (english) "Unavailable cake" else "Недоступный торт" }
+
+    fun unitLabel(weightKg: Double, english: Boolean): String = when (isPerPiece) {
+        true -> if (english) "1 piece" else "1 шт"
+        false -> formatKg(weightKg, english)
+        null -> if (english) "Unit unknown" else "Единица неизвестна"
+    }
+
+    fun priceFor(weightKg: Double): Long? {
+        val price = pricePerUnit ?: return null
+        return when (isPerPiece) {
+            true -> price
+            false -> (price * weightKg).roundToLong()
+            null -> null
+        }
+    }
+
+    companion object {
+        fun from(cake: Cake) = CartProductSnapshot(cake.nameEn, cake.nameRu, cake.isPerPiece, cake.pricePerKg)
+    }
+}
 
 enum class OrderStatus(val titleEn: String, val titleRu: String) {
     NEW("New", "Новый"),
@@ -78,11 +109,14 @@ data class OrderItem(
     val name: String,
     val weightKg: Double,
     val quantity: Int,
-    val unitPrice: Int
-)
+    val unitPrice: Long,
+    val nameRu: String = name
+) {
+    fun title(english: Boolean) = if (english) name else nameRu.ifBlank { name }
+}
 
 data class Order(
-    val id: Int,
+    val id: Long,
     val customerName: String,
     val phone: String,
     val isDelivery: Boolean,
@@ -90,37 +124,39 @@ data class Order(
     val dateTime: String,
     val specialRequest: String,
     val items: List<OrderItem>,
-    val subtotal: Int,
-    val deliveryFee: Int,
-    val discount: Int,
-    val total: Int,
+    val subtotal: Long,
+    val deliveryFee: Long,
+    val discount: Long,
+    val total: Long,
     val status: OrderStatus,
     val createdAt: Long
-)
+) {
+    val nextStatus: OrderStatus? get() = if (!isDelivery && status == OrderStatus.PREPARING) OrderStatus.COMPLETED else status.next
+}
 
 data class Customer(
     val name: String,
     val phone: String,
     val ordersCount: Int = 0,
-    val totalSpent: Int = 0
+    val totalSpent: Long = 0,
+    val id: String = ""
 )
 
 data class AppSettings(
     val isEnglish: Boolean = true,
     val darkMode: Boolean = false,
-    // Customer profile (saved locally)
+    // Server profile (only language/theme are local settings).
     val userName: String = "",
     val userPhone: String = "",
     val userEmail: String = "",
     // Business settings (edited by the admin)
-    val promoEnabled: Boolean = true,
-    val discountPercent: Int = 15,
-    val deliveryFee: Int = 300,
-    val freeDeliveryFrom: Int = 7000,
-    val openTime: String = "09:00",
-    val closeTime: String = "21:00",
-    val contactPhone: String = "+7 (495) 123-45-67",
-    val nextOrderId: Int = 1042
+    val promoEnabled: Boolean = false,
+    val discountPercent: Int = 0,
+    val deliveryFee: Long = 0,
+    val freeDeliveryFrom: Long = 0,
+    val openTime: String = "",
+    val closeTime: String = "",
+    val contactPhone: String = ""
 )
 
 /** "1 kg", "1.5 кг" ... */
@@ -130,9 +166,26 @@ fun formatKg(kg: Double, english: Boolean): String {
 }
 
 /** 12500 -> "12 500 ₽" */
-fun formatRub(amount: Int): String {
+fun formatRub(amount: Long): String {
     val digits = kotlin.math.abs(amount).toString().reversed().chunked(3).joinToString(" ").reversed()
     return (if (amount < 0) "-" else "") + digits + " ₽"
 }
 
+fun formatRub(amount: Int): String = formatRub(amount.toLong())
+
+data class Analytics(
+    val todayRevenue: Long,
+    val weekRevenue: Long,
+    val ordersByStatus: Map<OrderStatus, Int>,
+    val revenueDays: List<Pair<Long, Long>>,
+    val bestSellers: List<BestSeller>,
+    val customersCount: Int
+)
+
+data class BestSeller(val cakeId: String, val nameEn: String, val nameRu: String, val quantity: Int)
+
 val WEIGHT_OPTIONS = listOf(1.0, 1.5, 2.0)
+
+fun validPhone(value: String): Boolean = value.count { it in '0'..'9' } in 10..15 && value.all { it in '0'..'9' || it in "+()- ." }
+
+fun validPassword(value: String): Boolean = value.codePointCount(0, value.length) >= 8 && value.toByteArray(Charsets.UTF_8).size <= 72

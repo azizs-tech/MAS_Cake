@@ -20,12 +20,17 @@ import com.example.mas_cake1.ui.components.PrimaryButton
 import com.example.mas_cake1.ui.components.masTextFieldColors
 import com.example.mas_cake1.ui.theme.Mas
 import com.example.mas_cake1.ui.theme.tr
+import android.util.Patterns
+import com.example.mas_cake1.data.remote.LoadState
+import com.example.mas_cake1.ui.theme.LocalEnglish
 
 @Composable
 fun RegisterScreen(
-    onSignUpClicked: (name: String, phone: String, email: String) -> Unit,
+    onSignUpClicked: (name: String, phone: String, email: String, password: String) -> Unit,
     onBackClicked: () -> Unit,
-    onLanguageToggle: () -> Unit
+    onLanguageToggle: () -> Unit,
+    onLoginClicked: () -> Unit,
+    state: LoadState
 ) {
     var name by remember { mutableStateOf("") }
     var phone by remember { mutableStateOf("") }
@@ -33,14 +38,13 @@ fun RegisterScreen(
     var password by remember { mutableStateOf("") }
     var showErrors by remember { mutableStateOf(false) }
 
-    val phoneDigits = phone.count { it.isDigit() }
     val nameError = name.isBlank()
-    val phoneError = phoneDigits < 10
-    val emailError = email.isNotBlank() && !email.contains("@")
-    val passwordError = password.length < 4
+    val phoneError = !com.example.mas_cake1.data.validPhone(phone)
+    val emailError = !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val passwordError = !com.example.mas_cake1.data.validPassword(password)
 
     Scaffold(
-        topBar = { BackTopBar("", onBackClicked) { LanguageToggle(onLanguageToggle) } },
+        topBar = { BackTopBar("", { if (!state.loading) onBackClicked() }) { LanguageToggle(onLanguageToggle) } },
         containerColor = Mas.colors.background
     ) { paddingValues ->
         Column(
@@ -69,16 +73,19 @@ fun RegisterScreen(
             )
 
             Field(name, { name = it }, tr("Full Name", "Полное имя"), showErrors && nameError, tr("Enter your name", "Введите имя"))
-            Field(phone, { phone = it }, tr("Phone number", "Номер телефона"), showErrors && phoneError, tr("At least 10 digits", "Минимум 10 цифр"), KeyboardType.Phone)
-            Field(email, { email = it }, tr("Email (optional)", "Эл. почта (необязательно)"), showErrors && emailError, tr("Check the email", "Проверьте почту"), KeyboardType.Email)
-            Field(password, { password = it }, tr("Password", "Пароль"), showErrors && passwordError, tr("At least 4 characters", "Минимум 4 символа"), KeyboardType.Password, isPassword = true)
+            Field(phone, { phone = it }, tr("Phone number", "Номер телефона"), showErrors && phoneError, tr("10–15 digits", "10–15 цифр"), KeyboardType.Phone)
+            Field(email, { email = it }, tr("Email", "Эл. почта"), showErrors && emailError, tr("Enter a valid email", "Введите корректный email"), KeyboardType.Email)
+            Field(password, { password = it }, tr("Password", "Пароль"), showErrors && passwordError,
+                if (password.toByteArray(Charsets.UTF_8).size > 72) tr("Password is too long", "Пароль слишком длинный") else tr("At least 8 characters", "Минимум 8 символов"), KeyboardType.Password, isPassword = true)
 
             Spacer(Modifier.height(16.dp))
 
-            PrimaryButton(tr("Sign Up", "Зарегистрироваться"), onClick = {
+            state.error?.let { Text(it.text(LocalEnglish.current), color = MaterialTheme.colorScheme.error) }
+            PrimaryButton(if (state.loading) tr("Registering…", "Регистрация…") else tr("Sign Up", "Зарегистрироваться"), enabled = !state.loading, onClick = {
                 showErrors = true
-                if (!nameError && !phoneError && !emailError && !passwordError) onSignUpClicked(name, phone, email)
+                if (!nameError && !phoneError && !emailError && !passwordError) onSignUpClicked(name, phone, email, password)
             })
+            TextButton(onClick = onLoginClicked, enabled = !state.loading) { Text(tr("Already registered? Sign in", "Уже есть аккаунт? Войти"), color = Mas.colors.accent) }
             Spacer(Modifier.height(24.dp))
         }
     }

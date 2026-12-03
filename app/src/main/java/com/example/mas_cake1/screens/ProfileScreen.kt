@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mas_cake1.data.AppStore
 import com.example.mas_cake1.data.formatRub
+import com.example.mas_cake1.ui.components.OperationError
 import com.example.mas_cake1.ui.theme.Mas
 import com.example.mas_cake1.ui.theme.tr
 
@@ -37,6 +38,13 @@ fun ProfileScreen(
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Text(tr("My profile", "Мой профиль"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text)
+        if (AppStore.user != null) {
+            if (AppStore.profileState.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            OperationError(AppStore.profileState.error)
+            if (!AppStore.profileState.loading && (!AppStore.profileState.loaded || AppStore.profileState.error != null)) {
+                TextButton(onClick = AppStore::refreshProfile) { Text(tr("Refresh profile", "Обновить профиль")) }
+            }
+        }
         Spacer(Modifier.height(20.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -47,6 +55,7 @@ fun ProfileScreen(
             Column(Modifier.weight(1f)) {
                 Text(name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text)
                 Text(settings.userPhone.ifBlank { tr("No phone yet", "Телефон не указан") }, fontSize = 15.sp, color = Mas.colors.textMuted)
+                if (settings.userEmail.isNotBlank()) Text(settings.userEmail, color = Mas.colors.textMuted, fontSize = 14.sp)
             }
             IconButton(onClick = onEditProfile) { Icon(Icons.Default.Edit, contentDescription = tr("Edit profile", "Редактировать"), tint = Mas.colors.text) }
         }
@@ -67,8 +76,16 @@ fun ProfileScreen(
             "Phone: ${settings.contactPhone}\nOpen every day ${settings.openTime}–${settings.closeTime}",
             "Телефон: ${settings.contactPhone}\nРаботаем ежедневно ${settings.openTime}–${settings.closeTime}"
         )
-        ProfileMenuItem(Icons.Default.DirectionsCar, deliveryTitle) { infoDialog = deliveryTitle to deliveryBody }
-        ProfileMenuItem(Icons.Default.Call, contactsTitle) { infoDialog = contactsTitle to contactsBody }
+        val businessState = AppStore.settingsState
+        if (businessState.loading) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else if (!businessState.loaded || businessState.error != null) {
+            OperationError(businessState.error)
+            TextButton(onClick = AppStore::refreshSettings) { Text(tr("Load store information", "Загрузить условия магазина")) }
+        } else {
+            ProfileMenuItem(Icons.Default.DirectionsCar, deliveryTitle) { infoDialog = deliveryTitle to deliveryBody }
+            ProfileMenuItem(Icons.Default.Call, contactsTitle) { infoDialog = contactsTitle to contactsBody }
+        }
         ProfileMenuItem(Icons.Default.Settings, tr("Settings", "Настройки"), onClick = onSettings)
 
         Spacer(Modifier.height(24.dp))
@@ -78,7 +95,7 @@ fun ProfileScreen(
         ) {
             Icon(Icons.AutoMirrored.Filled.ExitToApp, contentDescription = null, tint = Mas.colors.text)
             Spacer(Modifier.width(16.dp))
-            Text(tr("Log out", "Выйти из профиля"), color = Mas.colors.text, fontSize = 16.sp)
+            Text(if (AppStore.user == null) tr("Sign in / Create account", "Войти / Создать аккаунт") else tr("Log out", "Выйти из профиля"), color = Mas.colors.text, fontSize = 16.sp)
         }
     }
 

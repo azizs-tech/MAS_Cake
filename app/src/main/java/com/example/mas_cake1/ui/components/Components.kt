@@ -58,16 +58,18 @@ import com.example.mas_cake1.ui.theme.Blueberry
 import com.example.mas_cake1.ui.theme.Butter
 import com.example.mas_cake1.ui.theme.Strawberry
 import com.example.mas_cake1.ui.theme.tr
-import java.io.File
+import com.example.mas_cake1.BuildConfig
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
 // ------------------------------------------------------------------ images
 
 /** Shows a built-in drawable, or the photo the admin uploaded. */
 @Composable
-fun CakeImage(cake: Cake?, modifier: Modifier = Modifier) {
+fun CakeImage(cake: Cake?, modifier: Modifier = Modifier, previewUri: android.net.Uri? = null) {
     val model: Any? = when {
+        previewUri != null -> previewUri
         cake == null -> null
-        cake.imagePath.isNotEmpty() -> File(cake.imagePath)
+        cake.imageUrl.isNotBlank() -> BuildConfig.BASE_URL.toHttpUrl().resolve(cake.imageUrl)?.toString()
         else -> CakeCatalog.drawableFor(cake.imageKey)
     }
     Box(modifier.background(Mas.colors.shimmer)) {
@@ -377,8 +379,7 @@ fun masTextFieldColors() = OutlinedTextFieldDefaults.colors(
 // ------------------------------------------------------------------ prices
 
 @Composable
-fun PriceBreakdown(subtotal: Int, delivery: Int, discount: Int, isDelivery: Boolean = true) {
-    val pct = AppStore.settings.discountPercent
+fun PriceBreakdown(subtotal: Long, delivery: Long, discount: Long, isDelivery: Boolean = true, total: Long = subtotal + delivery - discount) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Mas.colors.surface),
         shape = RoundedCornerShape(16.dp),
@@ -390,13 +391,13 @@ fun PriceBreakdown(subtotal: Int, delivery: Int, discount: Int, isDelivery: Bool
                 tr("Delivery", "Доставка"),
                 when {
                     !isDelivery -> tr("Pickup", "Самовывоз")
-                    delivery == 0 && subtotal > 0 -> tr("Free", "Бесплатно")
+                    delivery == 0L && subtotal > 0 -> tr("Free", "Бесплатно")
                     else -> formatRub(delivery)
                 }
             )
-            if (discount > 0) BreakdownRow(tr("Discount ($pct%)", "Скидка ($pct%)"), "-" + formatRub(discount), valueColor = Strawberry)
+            if (discount > 0) BreakdownRow(tr("Discount", "Скидка"), "-" + formatRub(discount), valueColor = Strawberry)
             HorizontalDivider(color = Mas.colors.divider)
-            BreakdownRow(tr("Total", "Итого"), formatRub(subtotal + delivery - discount), bold = true)
+            BreakdownRow(tr("Total", "Итого"), formatRub(total), bold = true)
         }
     }
 }

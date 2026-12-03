@@ -40,6 +40,7 @@ import com.example.mas_cake1.ui.theme.tr
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 // ------------------------------------------------------------------ Business analytics (feature 14)
 
@@ -48,9 +49,9 @@ fun AdminAnalyticsContent(onOpenCustomers: () -> Unit) {
     val en = LocalEnglish.current
     val best = AppStore.bestSellers().take(5)
     val days = AppStore.revenueLast7Days()
-    val weekTotal = days.sumOf { it.second }
-    val dayFormat = remember(en) { SimpleDateFormat("EE", if (en) Locale.ENGLISH else Locale("ru")) }
-    val topName = best.firstOrNull()?.let { AppStore.cake(it.first)?.name(en) }
+    val weekTotal = AppStore.analytics?.weekRevenue ?: 0L
+    val dayFormat = remember(en) { SimpleDateFormat("EE", if (en) Locale.ENGLISH else Locale.forLanguageTag("ru")) }
+    val topName = AppStore.analytics?.bestSellers?.firstOrNull()?.let { if (en) it.nameEn else it.nameRu }
 
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { Text(tr("Analytics", "Аналитика"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text) }
@@ -77,7 +78,7 @@ fun AdminAnalyticsContent(onOpenCustomers: () -> Unit) {
                     best.forEachIndexed { i, (id, count) ->
                         Column {
                             Row {
-                                Text("${i + 1}. " + (AppStore.cake(id)?.name(en) ?: id), color = Mas.colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${i + 1}. " + (AppStore.analytics?.bestSellers?.firstOrNull { it.cakeId == id }?.let { if (en) it.nameEn else it.nameRu } ?: id), color = Mas.colors.text, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("$count", color = Mas.colors.text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             }
                             Spacer(Modifier.height(4.dp))
@@ -103,7 +104,7 @@ fun AdminAnalyticsContent(onOpenCustomers: () -> Unit) {
                     Text(tr("Revenue, last 7 days", "Выручка за 7 дней"), fontWeight = FontWeight.Bold, color = Mas.colors.text)
                     Text(formatRub(weekTotal), color = Mas.colors.text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.height(12.dp))
-                    val max = (days.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+                    val max = (days.maxOfOrNull { it.second } ?: 1L).coerceAtLeast(1)
                     Canvas(Modifier.fillMaxWidth().height(140.dp)) {
                         val slot = size.width / days.size
                         val barWidth = slot * 0.55f
@@ -148,14 +149,17 @@ fun AdminAnalyticsContent(onOpenCustomers: () -> Unit) {
 fun AdminCustomersScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val customers = AppStore.customers()
+    LaunchedEffect(Unit) { AppStore.refreshCustomers() }
     val smsText = tr(
         "Hi from MAS Cake! 🍰 ${AppStore.settings.discountPercent}% off selected cakes this week.",
         "Привет от MAS Cake! 🍰 Скидка ${AppStore.settings.discountPercent}% на избранные торты на этой неделе."
     )
 
     Scaffold(topBar = { BackTopBar(tr("Customers", "Клиенты"), onBack) }, containerColor = Mas.colors.background) { padding ->
+        RemoteContent(AppStore.customersState, AppStore::refreshCustomers, Modifier.padding(padding)) {
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(customers, key = { it.phone }) { c ->
+            if (customers.isEmpty()) item { EmptyState(tr("No customers yet", "Клиентов пока нет"), tr("Registered customers will appear here.", "Здесь появятся зарегистрированные покупатели.")) }
+            items(customers, key = { it.id }) { c ->
                 Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Mas.colors.surface)) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).background(Mas.colors.accent.copy(alpha = 0.25f), CircleShape), contentAlignment = Alignment.Center) {
@@ -171,7 +175,7 @@ fun AdminCustomersScreen(onBack: () -> Unit) {
                             )
                         }
                         // Opens the SMS app with a ready marketing message
-                        IconButton(onClick = {
+                        IconButton(enabled = c.phone.isNotBlank(), onClick = {
                             val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + c.phone.filter { it.isDigit() || it == '+' }))
                                 .putExtra("sms_body", smsText)
                             runCatching { context.startActivity(intent) }
@@ -182,11 +186,13 @@ fun AdminCustomersScreen(onBack: () -> Unit) {
         }
     }
 }
+}
 
 // ------------------------------------------------------------------ Admin settings (feature 15)
 
 @Composable
 fun AdminSettingsContent(onOpenPromo: () -> Unit, onExit: () -> Unit) {
+    val scope = rememberCoroutineScope()
     val s = AppStore.settings
     var openTime by remember { mutableStateOf(s.openTime) }
     var closeTime by remember { mutableStateOf(s.closeTime) }
@@ -196,7 +202,7 @@ fun AdminSettingsContent(onOpenPromo: () -> Unit, onExit: () -> Unit) {
     var saved by remember { mutableStateOf(false) }
 
     val timeOk = Regex("^([01]?\\d|2[0-3]):[0-5]\\d$")
-    val valid = timeOk.matches(openTime) && timeOk.matches(closeTime) && fee.toIntOrNull() != null && freeFrom.toIntOrNull() != null && phone.isNotBlank()
+    val valid = timeOk.matches(openTime) && timeOk.matches(closeTime) && fee.toLongOrNull() in 0L..1_000_000L && freeFrom.toLongOrNull() in 0L..1_000_000_000L && com.example.mas_cake1.data.validPhone(phone) && openTime < closeTime
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("Settings", "Настройки"), fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text)
@@ -216,11 +222,10 @@ fun AdminSettingsContent(onOpenPromo: () -> Unit, onExit: () -> Unit) {
         SectionTitle(tr("Contact", "Контакты"))
         SettingsField(phone, { phone = it; saved = false }, tr("Contact phone", "Телефон для связи"), Modifier.fillMaxWidth(), KeyboardType.Phone)
 
-        PrimaryButton(if (saved) tr("Saved ✔", "Сохранено ✔") else tr("Save settings", "Сохранить"), enabled = valid && !saved, onClick = {
-            AppStore.updateSettings {
-                it.copy(openTime = openTime, closeTime = closeTime, deliveryFee = fee.toInt(), freeDeliveryFrom = freeFrom.toInt(), contactPhone = phone.trim())
+        PrimaryButton(if (saved) tr("Saved ✔", "Сохранено ✔") else tr("Save settings", "Сохранить"), enabled = valid && !saved && !AppStore.isBusy("settings"), onClick = {
+            scope.launch {
+                saved = AppStore.saveBusinessSettings(AppStore.settings.copy(openTime = openTime, closeTime = closeTime, deliveryFee = fee.toLong(), freeDeliveryFrom = freeFrom.toLong(), contactPhone = phone.trim()))
             }
-            saved = true
         })
         if (!valid) Text(tr("Use HH:MM for hours and numbers for prices.", "Часы в формате ЧЧ:ММ, цены — числами."), color = Mas.colors.textMuted, fontSize = 13.sp)
 
@@ -258,6 +263,7 @@ private fun SettingsField(value: String, onChange: (String) -> Unit, label: Stri
         onValueChange = onChange,
         label = { Text(label) },
         singleLine = true,
+        enabled = !AppStore.isBusy("settings"),
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         shape = RoundedCornerShape(12.dp),
         colors = masTextFieldColors(),

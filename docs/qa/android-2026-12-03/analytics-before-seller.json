@@ -1,0 +1,57 @@
+{
+  "todayRevenue": 12971,
+  "weekRevenue": 12971,
+  "ordersByStatus": {
+    "CANCELLED": 0,
+    "COMPLETED": 0,
+    "NEW": 3,
+    "OUT_FOR_DELIVERY": 0,
+    "PREPARING": 0
+  },
+  "revenueLast7Days": [
+    {
+      "date": "2026-11-27",
+      "revenue": 0
+    },
+    {
+      "date": "2026-11-28",
+      "revenue": 0
+    },
+    {
+      "date": "2026-11-29",
+      "revenue": 0
+    },
+    {
+      "date": "2026-11-30",
+      "revenue": 0
+    },
+    {
+      "date": "2026-12-01",
+      "revenue": 0
+    },
+    {
+      "date": "2026-12-02",
+      "revenue": 0
+    },
+    {
+      "date": "2026-12-03",
+      "revenue": 12971
+    }
+  ],
+  "bestSellers": [
+    {
+      "cakeId": "2a30f22a-96af-52d3-ab4c-506f3a352ddd",
+      "nameEn": "Honey Cake (Medovik)",
+      "nameRu": "Медовик",
+      "quantity": 2
+    },
+    {
+      "cakeId": "bd4c5171-0318-5546-83d5-12a34b910244",
+      "nameEn": "Bento Cake",
+      "nameRu": "Бенто-торт",
+      "quantity": 2
+    }
+  ],
+  "lowStockCount": 0,
+  "customersCount": 6
+}

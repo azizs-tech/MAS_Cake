@@ -114,7 +114,7 @@ fun ProductDetailScreen(
 
             PrimaryButton(
                 text = if (cake.canOrder) tr("Add to Cart — ${formatRub(price)}", "В корзину — ${formatRub(price)}") else tr("Out of stock", "Нет в наличии"),
-                enabled = cake.canOrder,
+                enabled = cake.canOrder && !AppStore.checkoutLocked,
                 onClick = {
                     AppStore.addToCart(cake.id, if (cake.isPerPiece) 1.0 else weight)
                     // Stay on the page and confirm with a snackbar (feature 5)

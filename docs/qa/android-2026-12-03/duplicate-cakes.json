@@ -1,0 +1,34 @@
+[
+  {
+    "id": "1785ca06-6138-4014-838b-b596851ec00b",
+    "nameEn": "QA Retry Cake",
+    "nameRu": "QA Повтор товара",
+    "category": "BIRTHDAY",
+    "pricePerKg": 100,
+    "imageKey": "",
+    "imageUrl": "",
+    "descEn": "",
+    "descRu": "",
+    "tags": [],
+    "isPerPiece": false,
+    "available": true,
+    "stock": 1,
+    "onPromo": false
+  },
+  {
+    "id": "4081029b-34cc-4815-a742-0855b4b71138",
+    "nameEn": "QA Retry Cake",
+    "nameRu": "QA Повтор товара",
+    "category": "BIRTHDAY",
+    "pricePerKg": 100,
+    "imageKey": "",
+    "imageUrl": "",
+    "descEn": "",
+    "descRu": "",
+    "tags": [],
+    "isPerPiece": false,
+    "available": true,
+    "stock": 1,
+    "onPromo": false
+  }
+]
