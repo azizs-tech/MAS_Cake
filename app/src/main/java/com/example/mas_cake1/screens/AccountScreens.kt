@@ -41,9 +41,15 @@ fun EditProfileScreen(onBack: () -> Unit) {
     val settings = AppStore.settings
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { AppStore.clearOperationError() }
-    var name by remember { mutableStateOf(settings.userName) }
-    var phone by remember { mutableStateOf(settings.userPhone) }
-    var email by remember { mutableStateOf(settings.userEmail) }
+    val initial = remember { listOf(settings.userName, settings.userPhone, settings.userEmail) }
+    val draft = remember { AppStore.draft("profile")?.takeIf { it.size == initial.size } ?: initial }
+    var name by remember { mutableStateOf(draft[0]) }
+    var phone by remember { mutableStateOf(draft[1]) }
+    var email by remember { mutableStateOf(draft[2]) }
+    val fields = listOf(name, phone, email)
+    LaunchedEffect(fields) {
+        if (fields == initial) AppStore.clearDraft("profile") else AppStore.saveDraft("profile", fields)
+    }
 
     Scaffold(topBar = { BackTopBar(tr("Edit profile", "Редактировать профиль"), onBack) }, containerColor = Mas.colors.background) { padding ->
         Column(Modifier.padding(padding).padding(16.dp).imePadding()) {
@@ -66,9 +72,9 @@ fun EditProfileScreen(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(12.dp))
             OperationError(AppStore.operationError)
-            PrimaryButton(tr("Save", "Сохранить"), enabled = !AppStore.isBusy("profile") && name.isNotBlank() &&
+            PrimaryButton(tr("Save", "Сохранить"), enabled = AppStore.canWrite && !AppStore.isBusy("profile") && name.isNotBlank() &&
                 (com.example.mas_cake1.data.validPhone(phone) || (phone.isBlank() && settings.userPhone.isBlank())) && Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches(), onClick = {
-                scope.launch { if (AppStore.saveProfile(name, phone, email)) onBack() }
+                scope.launch { if (AppStore.saveProfile(name, phone, email)) { AppStore.clearDraft("profile"); onBack() } }
             })
         }
     }

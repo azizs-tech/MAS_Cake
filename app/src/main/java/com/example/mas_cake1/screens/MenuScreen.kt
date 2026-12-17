@@ -47,8 +47,8 @@ fun MenuContent(onOpenCake: (String) -> Unit) {
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CakeCategory.entries.size + 1) { index ->
-                    val option = CakeCategory.entries.getOrNull(index - 1)
+                items(AppStore.categories.size + 1) { index ->
+                    val option = AppStore.categories.getOrNull(index - 1)
                     val selected = option == category
                     FilterChip(
                         selected = selected,

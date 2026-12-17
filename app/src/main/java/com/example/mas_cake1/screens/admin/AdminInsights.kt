@@ -194,11 +194,17 @@ fun AdminCustomersScreen(onBack: () -> Unit) {
 fun AdminSettingsContent(onOpenPromo: () -> Unit, onExit: () -> Unit) {
     val scope = rememberCoroutineScope()
     val s = AppStore.settings
-    var openTime by remember { mutableStateOf(s.openTime) }
-    var closeTime by remember { mutableStateOf(s.closeTime) }
-    var fee by remember { mutableStateOf(s.deliveryFee.toString()) }
-    var freeFrom by remember { mutableStateOf(s.freeDeliveryFrom.toString()) }
-    var phone by remember { mutableStateOf(s.contactPhone) }
+    val initial = remember { listOf(s.openTime, s.closeTime, s.deliveryFee.toString(), s.freeDeliveryFrom.toString(), s.contactPhone) }
+    val draft = remember { AppStore.draft("settings")?.takeIf { it.size == initial.size } ?: initial }
+    var openTime by remember { mutableStateOf(draft[0]) }
+    var closeTime by remember { mutableStateOf(draft[1]) }
+    var fee by remember { mutableStateOf(draft[2]) }
+    var freeFrom by remember { mutableStateOf(draft[3]) }
+    var phone by remember { mutableStateOf(draft[4]) }
+    val fields = listOf(openTime, closeTime, fee, freeFrom, phone)
+    LaunchedEffect(fields) {
+        if (fields == initial) AppStore.clearDraft("settings") else AppStore.saveDraft("settings", fields)
+    }
     var saved by remember { mutableStateOf(false) }
 
     val timeOk = Regex("^([01]?\\d|2[0-3]):[0-5]\\d$")
@@ -222,9 +228,10 @@ fun AdminSettingsContent(onOpenPromo: () -> Unit, onExit: () -> Unit) {
         SectionTitle(tr("Contact", "Контакты"))
         SettingsField(phone, { phone = it; saved = false }, tr("Contact phone", "Телефон для связи"), Modifier.fillMaxWidth(), KeyboardType.Phone)
 
-        PrimaryButton(if (saved) tr("Saved ✔", "Сохранено ✔") else tr("Save settings", "Сохранить"), enabled = valid && !saved && !AppStore.isBusy("settings"), onClick = {
+        PrimaryButton(if (saved) tr("Saved ✔", "Сохранено ✔") else tr("Save settings", "Сохранить"), enabled = AppStore.canWrite && valid && !saved && !AppStore.isBusy("settings"), onClick = {
             scope.launch {
                 saved = AppStore.saveBusinessSettings(AppStore.settings.copy(openTime = openTime, closeTime = closeTime, deliveryFee = fee.toLong(), freeDeliveryFrom = freeFrom.toLong(), contactPhone = phone.trim()))
+                if (saved) AppStore.clearDraft("settings")
             }
         })
         if (!valid) Text(tr("Use HH:MM for hours and numbers for prices.", "Часы в формате ЧЧ:ММ, цены — числами."), color = Mas.colors.textMuted, fontSize = 13.sp)

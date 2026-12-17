@@ -54,7 +54,6 @@ fun AdminMainScreen(
         tr("Settings", "Настройки") to Icons.Outlined.Settings
     )
     val newOrders = AppStore.countByStatus(OrderStatus.NEW)
-    LaunchedEffect(selectedTab) { AppStore.refreshAdmin() }
 
     Scaffold(
         bottomBar = {

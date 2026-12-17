@@ -16,8 +16,8 @@ internal fun DataNotice() {
         onDismissRequest = { open = false },
         title = { Text(title) },
         text = { Text(tr(
-            "MAS Cake sends your name, phone number, email and password over HTTPS to create your account. The bakery uses your contact details, order history, collection time, notes and delivery address to fulfil orders. You can browse the menu without registering.\n\nThe cart, favourites and recent searches stay on this device. Signing out clears your session but does not delete your account or orders.",
-            "Для регистрации MAS Cake передаёт имя, телефон, электронную почту и пароль по HTTPS. Кондитерская использует контакты, историю заказов, время получения, пожелания и адрес доставки для выполнения заказов. Смотреть каталог можно без регистрации.\n\nКорзина, избранное и недавние поиски остаются на устройстве. При выходе из приложения через кнопку «Выйти из профиля» сеанс завершается. Аккаунт и заказы сохраняются."
+            "MAS Cake sends your name, phone number, email and password over HTTPS to create your account. The bakery uses your contact details, order history, collection time, notes and delivery address to fulfil orders. You can browse the menu without registering.\n\nThis device stores your cart, favourites, searches, drafts, profile and order history. Signing out clears local personal data. Your account and orders remain on the server.",
+            "Для регистрации MAS Cake передаёт имя, телефон, электронную почту и пароль по HTTPS. Кондитерская использует контакты, историю заказов, время получения, пожелания и адрес доставки для выполнения заказов. Смотреть каталог можно без регистрации.\n\nНа устройстве сохраняются корзина, избранное, поиски, черновики, профиль и история заказов. При выходе из профиля локальные личные данные удаляются. Аккаунт и заказы остаются на сервере."
         )) },
         confirmButton = { TextButton(onClick = { open = false }) { Text(tr("Close", "Закрыть")) } },
         containerColor = Mas.colors.surface

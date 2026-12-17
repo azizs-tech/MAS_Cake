@@ -47,6 +47,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.imageLoader
+import androidx.compose.ui.platform.LocalContext
+import com.example.mas_cake1.MasCakeApplication
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
@@ -81,12 +84,16 @@ fun CakeImage(cake: Cake?, modifier: Modifier = Modifier, previewUri: android.ne
                 url.encodedUsername.isEmpty() && url.encodedPassword.isEmpty()
         }?.toString()
     }
-    var failed by remember(remote) { mutableStateOf(false) }
+    var failed by remember(remote, AppStore.online) { mutableStateOf(false) }
     val model = previewUri ?: remote?.takeUnless { failed } ?: cake?.imageKey?.let(CakeCatalog::drawableFor)
     Box(modifier.background(Mas.colors.shimmer), contentAlignment = Alignment.Center) {
         if (model != null) {
+            val app = LocalContext.current.applicationContext as MasCakeApplication
+            val admin = AppStore.user?.takeIf { it.role == "ADMIN" }
+            val privateImage = previewUri != null || (remote != null && AppStore.cakes.none { it.imageUrl == cake?.imageUrl })
             AsyncImage(
                 model = model,
+                imageLoader = if (admin != null && privateImage) app.adminImages(admin.id) else app.imageLoader,
                 contentDescription = cake?.name(LocalEnglish.current),
                 contentScale = ContentScale.Crop,
                 onError = { if (previewUri == null) failed = true },

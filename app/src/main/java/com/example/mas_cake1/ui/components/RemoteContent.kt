@@ -13,6 +13,7 @@ import com.example.mas_cake1.ui.theme.*
 @Composable
 fun RemoteContent(state: LoadState, onRetry: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     when {
+        state.loaded -> content()
         state.loading || (!state.loaded && state.error == null) -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(color = Mas.colors.accent)
         }

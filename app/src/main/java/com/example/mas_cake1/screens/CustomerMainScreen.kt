@@ -56,10 +56,6 @@ fun CustomerMainScreen(
     )
     val tabState = rememberSaveableStateHolder()
     val cartCount = AppStore.cartCount
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == 4) { if (AppStore.user != null) AppStore.refreshProfile() }
-        else { AppStore.refreshCatalog(); AppStore.refreshSettings() }
-    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },

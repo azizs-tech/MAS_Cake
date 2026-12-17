@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (AppStore.user != null) AppStore.refreshProfile()
+        AppStore.onForeground()
     }
 }
 
@@ -152,7 +152,7 @@ fun MasCakeApp() {
                 confirmButton = { TextButton(onClick = { accessDenied = false; scope.launch { AppStore.logout(); requestLogin("admin") } }) { Text(tr("Sign in", "Войти")) } },
                 dismissButton = { TextButton(onClick = { accessDenied = false }) { Text(tr("Close", "Закрыть")) } }
             )
-            Surface(modifier = Modifier.fillMaxSize(), color = Mas.colors.background) {
+            ScreenSurface {
                 AnimatedContent(
                     targetState = nav.current,
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -216,7 +216,7 @@ fun MasCakeApp() {
                             onAdminSelected = {
                                 adminTab = 0
                                 if (AppStore.user == null) requestLogin("admin")
-                                else if (AppStore.sessionVerified && !AppStore.isAdmin) accessDenied = true
+                                else if (!AppStore.isAdmin) accessDenied = true
                                 else nav.reset("admin")
                             },
                             onBackClicked = { nav.back() },
@@ -325,6 +325,24 @@ private fun AdminAccessRequired(onSignIn: () -> Unit, onBack: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             PrimaryButton(tr("Sign in", "Войти"), onClick = onSignIn)
             TextButton(onClick = onBack) { Text(tr("Back", "Назад")) }
+        }
+    }
+}
+
+@Composable
+private fun ScreenSurface(content: @Composable () -> Unit) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Mas.colors.background) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            if (!AppStore.online) {
+                Surface(
+                    Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 4.dp),
+                    shape = MaterialTheme.shapes.large, color = Mas.colors.surface, tonalElevation = 3.dp
+                ) {
+                    Text(tr("Offline", "Офлайн-режим"), Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        color = Mas.colors.textMuted, style = MaterialTheme.typography.labelMedium)
+                }
+            }
         }
     }
 }

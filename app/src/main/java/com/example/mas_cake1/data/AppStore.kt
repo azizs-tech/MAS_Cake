@@ -5,8 +5,10 @@ import android.content.SharedPreferences
 import android.net.Uri
 import androidx.compose.runtime.*
 import com.example.mas_cake1.BuildConfig
+import com.example.mas_cake1.MasCakeApplication
 import com.example.mas_cake1.data.remote.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -16,8 +18,9 @@ import retrofit2.HttpException
 import java.util.Calendar
 import java.util.UUID
 
-/** Server-owned business data; only UI preferences, cart, favorites and recents are local. */
+/** Compose projection of Room snapshots and device-local shopping preferences. */
 object AppStore {
+    private lateinit var app: MasCakeApplication
     private lateinit var prefs: SharedPreferences
     private lateinit var sessions: SessionStore
     private lateinit var auth: AuthRepository
@@ -48,7 +51,7 @@ object AppStore {
     var user by mutableStateOf<SessionUser?>(null); private set
     var sessionVerified by mutableStateOf(false); private set
     var sessionExpired by mutableStateOf(false); private set
-    val isAdmin get() = sessionVerified && user?.role == "ADMIN"
+    val isAdmin get() = user?.role == "ADMIN"
     var catalogState by mutableStateOf(LoadState()); private set
     var settingsState by mutableStateOf(LoadState()); private set
     var profileState by mutableStateOf(LoadState()); private set
@@ -70,6 +73,7 @@ object AppStore {
     fun init(context: Context) {
         if (initialized) return
         initialized = true
+        app = context.applicationContext as MasCakeApplication
         prefs = context.getSharedPreferences("mas_cake_store", Context.MODE_PRIVATE)
         cartRevision = prefs.getLong("cart_revision", 0L)
         val legacy = runCatching { JSONObject(prefs.getString("settings", "{}").orEmpty()) }.getOrDefault(JSONObject())
@@ -122,13 +126,12 @@ object AppStore {
                 }
             }
         }
-        refreshCatalog(); refreshSettings()
-        if (user != null) refreshProfile()
+        startCache(context)
     }
 
     private fun installUser(value: SessionUser, verified: Boolean) {
-        if (user?.id != value.id) {
-            clearPrivateData()
+        if (user?.id != value.id || user?.role != value.role) {
+            if (user != null) clearUser(expired = false) else clearPrivateData()
             pendingCheckout = journal.read(value.id)
             if (value.role == "ADMIN") {
                 pendingCake = runCatching { cakeJournal.read(value.id) }.getOrNull()
@@ -148,9 +151,54 @@ object AppStore {
         checkoutState = LoadState(); pendingCheckout = null; pendingCake = null; operationError = null
     }
 
+    private var cleanup: Job? = null
+
     private fun clearUser(expired: Boolean) {
+        val owner = user?.id
+        if (owner != null) {
+            cart.clear()
+            favorites.clear()
+            recentlyViewed.clear()
+            recentSearches.clear()
+            prefs.edit().clear().putBoolean("isEnglish", settings.isEnglish).putBoolean("darkMode", settings.darkMode).apply()
+            val images = app.detachAdminImages()
+            cleanup = scope.launch {
+                cacheLock.withLock {
+                    withContext(Dispatchers.IO) {
+                        // Preserve uncertain idempotency keys through re-authentication only.
+                        if (!expired) {
+                            journal.clear(owner)
+                            cakeJournal.clear(owner)
+                        }
+                        cache.purgeExcept(null)
+                        app.clearAdminImages(owner, images)
+                        releaseUnusedPhotos()
+                    }
+                }
+            }
+        }
         clearPrivateData(); user = null; sessionVerified = false; sessionExpired = expired
         settings = settings.copy(userName = "", userPhone = "", userEmail = "")
+    }
+
+    private fun releaseUnusedPhotos() {
+        val retained = prefs.all.filterKeys { it.startsWith("draft:") && ":cake:" in it }
+            .keys.mapNotNull { loadStrings(it).lastOrNull() }.toSet()
+        val resolver = app.contentResolver
+        resolver.persistedUriPermissions.filter { it.uri.toString() !in retained }.forEach {
+            runCatching { resolver.releasePersistableUriPermission(it.uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        }
+    }
+
+    fun draft(key: String): List<String>? = loadStrings("draft:${user?.id}:$key").takeIf { it.isNotEmpty() }
+
+    fun saveDraft(key: String, fields: List<String>) {
+        if (user != null) saveStrings("draft:${user?.id}:$key", fields)
+    }
+
+    fun clearDraft(key: String) {
+        prefs.edit().remove("draft:${user?.id}:$key").apply()
+        if (key.startsWith("cake:")) scope.launch(Dispatchers.IO) { releaseUnusedPhotos() }
     }
 
     fun dismissSessionExpired() { sessionExpired = false }
@@ -164,12 +212,14 @@ object AppStore {
 
     private suspend fun authenticate(action: suspend () -> Unit): Boolean {
         if (authState.loading) return false
+        if (!online || !network.online()) { authState = LoadState(error = offlineError); return false }
         authState = LoadState(loading = true)
         return try {
             action()
             val value = requireNotNull(auth.session.value)
-            generation++
             installUser(value.user, verified = true)
+            commit(Resources.profile, { listOf(value.user) }) { installUser(it.single(), true) }
+            syncAccount()
             profileState = LoadState(loaded = true); authState = LoadState(loaded = true); sessionExpired = false
             true
         } catch (cancelled: CancellationException) { authState = LoadState(); throw cancelled
@@ -178,7 +228,7 @@ object AppStore {
 
     suspend fun logout() {
         clearUser(expired = false)
-        withContext(NonCancellable) { auth.logout() }
+        withContext(NonCancellable) { auth.logout(); cleanup?.join() }
     }
 
     /** Business settings and profile are never updated by this local preference function. */
@@ -188,82 +238,240 @@ object AppStore {
         prefs.edit().putBoolean("isEnglish", settings.isEnglish).putBoolean("darkMode", settings.darkMode).apply()
     }
 
-    private fun <T> load(state: LoadState, setState: (LoadState) -> Unit, protected: Boolean = false, admin: Boolean = false,
-        read: suspend () -> T, accept: (T) -> Unit) {
-        if (state.loading) return
-        if ((protected && user == null) || (admin && !isAdmin)) {
-            setState(LoadState(error = UiError("Sign in with an authorized account.", "Войдите в аккаунт с необходимыми правами.")))
+    private val cacheLock = kotlinx.coroutines.sync.Mutex()
+    private lateinit var cache: ShopCache
+    private lateinit var network: Connectivity
+    private var ready = false
+    private var networkRevision = 0
+    private val running = mutableSetOf<String>()
+    private val refreshed = mutableMapOf<String, Long>()
+    private val offlineError = UiError("Offline. Connect to continue.", "Нет сети. Подключитесь к интернету.")
+    var online by mutableStateOf(false); private set
+    val canWrite get() = online && sessionVerified
+    val categories = mutableStateListOf<CakeCategory>().apply { addAll(CakeCategory.entries) }
+
+    private fun startCache(context: Context) {
+        cache = ShopCache(context.applicationContext)
+        network = Connectivity(context.applicationContext) { connected ->
+            if (online != connected) {
+                online = connected
+                networkRevision++
+                if (ready && connected) {
+                    if (operationError == offlineError) operationError = null
+                    if (authState.error == offlineError) authState = LoadState()
+                    synchronize()
+                }
+            }
+        }
+        network.start()
+        scope.launch {
+            val owner = user
+            cacheLock.withLock {
+                try {
+                    withContext(Dispatchers.IO) { cache.purgeExcept(owner?.id) }
+                } catch (error: android.database.sqlite.SQLiteException) {
+                    android.util.Log.w("ShopCache", "Cannot open cache", error)
+                }
+                restore(Resources.categories) { categories.replaceWith(it) }
+                restore(Resources.catalog) { showCatalog(it); catalogState = loaded }
+                restore(Resources.settings) { showSettings(it.single()); settingsState = loaded }
+                if (owner != null && user == owner) {
+                    restore(Resources.profile, owner.id) {
+                        val profile = it.single()
+                        if (profile.id == owner.id && profile.role == owner.role) installUser(profile, verified = false)
+                    }
+                    profileState = loaded
+                    if (owner.role == "CUSTOMER") {
+                        restore(Resources.history, owner.id) { showHistory(it); myOrdersState = loaded }
+                    } else if (owner.role == "ADMIN") {
+                        restore(Resources.products, owner.id) { adminCakes.replaceWith(it); adminCakesState = loaded }
+                        restore(Resources.orders, owner.id) { orders.replaceWith(it); ordersState = loaded }
+                        restore(Resources.customers, owner.id) { serverCustomers.replaceWith(it); customersState = loaded }
+                        restore(Resources.analytics, owner.id) { analytics = it.single(); analyticsState = loaded }
+                    }
+                }
+            }
+            ready = true
+            synchronize()
+        }
+    }
+
+    private val loaded = LoadState(loaded = true)
+
+    private suspend fun <T : Any> restore(resource: Resource<T>, owner: String = "", show: (List<T>) -> Unit) {
+        val started = generation
+        try {
+            val data = withContext(Dispatchers.IO) { cache.read(resource, owner) } ?: return
+            if (!resource.personal || started == generation && user?.id == owner) show(data)
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (error: Exception) { android.util.Log.w("ShopCache", "Cannot restore ${resource.name}", error) }
+    }
+
+    private var lastSync = 0L
+
+    fun onForeground() {
+        if (ready && online && android.os.SystemClock.elapsedRealtime() - lastSync >= 60_000L) synchronize()
+    }
+
+    private fun synchronize() {
+        lastSync = android.os.SystemClock.elapsedRealtime()
+        refreshed.clear()
+        refreshCatalog()
+        refreshSettings()
+        if (user != null) refreshProfile()
+        syncAccount()
+    }
+
+    private fun syncAccount() {
+        if (isAdmin) {
+            refreshAdminCakes()
+            refreshOrders()
+            refreshCustomers()
+            refreshAnalytics()
+        } else if (user?.role == "CUSTOMER") refreshMyOrders()
+    }
+
+    private fun showCatalog(values: List<Cake>) {
+        if (cakes != values) {
+            cakes.replaceWith(values)
+            migrateLocalReferences(values)
+        }
+    }
+
+    private fun showSettings(value: SettingsDto) { settings = value.applyTo(settings) }
+
+    private fun showHistory(values: List<Order>) {
+        myOrders.replaceWith(values)
+        detailOrderId?.let { id ->
+            myOrderDetail = values.find { it.id == id }
+            myOrderState = loaded
+        }
+    }
+
+    // Serialize Room commits and the matching Compose projection, including partial updates.
+    private suspend fun <T : Any> commit(
+        resource: Resource<T>,
+        values: ShopCache.(String) -> List<T>,
+        show: (List<T>) -> Unit
+    ) {
+        val started = generation
+        val owner = if (resource.personal) user?.id ?: return else ""
+        cacheLock.withLock {
+            if (resource.personal && started != generation) return
+            val stored = withContext(Dispatchers.IO) {
+                cache.save(resource, owner, cache.values(owner))
+            }
+            if (!resource.personal || started == generation && sessions.session.value?.user?.id == owner) show(stored)
+        }
+    }
+
+    private fun <T : Any> load(resource: Resource<T>, state: LoadState, set: (LoadState) -> Unit,
+        read: suspend () -> List<T>, show: (List<T>) -> Unit) {
+        if (!ready || resource.personal && user == null) return
+        if (resource.name.startsWith("admin.") && !isAdmin) return
+        if (!online) {
+            if (!state.loaded) set(LoadState(error = offlineError))
             return
         }
         val started = generation
-        setState(LoadState(loading = true, loaded = state.loaded))
+        val key = if (resource.personal) "$started:${resource.name}" else resource.name
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - (refreshed[key] ?: -60000L) < 1500L || !running.add(key)) return
+        val connection = networkRevision
+        fun valid() = !resource.personal || started == generation && sessions.session.value != null
+        if (!state.loaded) set(LoadState(loading = true))
         scope.launch {
+            var retry = false
             try {
-                var revision = dataRevision
-                var value = read()
-                while (revision != dataRevision && (!protected || started == generation)) {
-                    revision = dataRevision
-                    value = read()
+                val revision = dataRevision
+                val result = read()
+                if (!valid()) return@launch
+                if (revision != dataRevision) {
+                    retry = true
+                    return@launch
                 }
-                if (!protected || (started == generation && sessions.session.value != null)) {
-                    accept(value); setState(LoadState(loaded = true))
+                commit(resource, { result }, show)
+                if (valid()) {
+                    set(loaded)
+                    refreshed[key] = android.os.SystemClock.elapsedRealtime()
                 }
-            } catch (cancelled: CancellationException) { throw cancelled
-            } catch (error: Exception) {
-                if (!protected || started == generation) setState(LoadState(error = error.toUiError()))
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                if (valid()) {
+                    if (resource === Resources.profile && !sessionVerified && state.loaded && online) {
+                        profileState = loaded.copy(error = error.toUiError())
+                    } else set(if (state.loaded) loaded else LoadState(error = error.toUiError()))
+                    retry = connection != networkRevision
+                }
+            } finally {
+                running.remove(key)
+                if (retry && valid()) load(resource, state, set, read, show)
             }
         }
     }
 
-    fun refreshCatalog() = load(catalogState, { catalogState = it }, read = { shop.cakes() }) {
-        cakes.replaceWith(it); migrateLocalReferences(it)
-    }
-    fun refreshSettings() = load(settingsState, { settingsState = it }, read = { shop.settings() }) { settings = it.applyTo(settings) }
-    fun refreshProfile() = load(profileState, { profileState = it }, protected = true, read = { auth.profile() }) { installUser(it, verified = true) }
-    fun refreshMyOrders() = load(myOrdersState, { myOrdersState = it }, protected = true, read = { shop.myOrders() }) { myOrders.replaceWith(it) }
-    fun refreshMyOrder(id: Long) {
-        if (user?.role != "CUSTOMER" || id <= 0) {
-            myOrderDetail = null
-            myOrderState = LoadState(error = UiError("Sign in to view your order.", "Войдите для просмотра своего заказа."))
-            return
+    fun refreshCatalog() = load(Resources.catalog, catalogState, { catalogState = it }, shop::cakes, ::showCatalog)
+    fun refreshSettings() = load(Resources.settings, settingsState, { settingsState = it },
+        { listOf(shop.settings().also { it.applyTo(settings) }) }, { showSettings(it.single()) })
+    fun refreshProfile() = load(Resources.profile, profileState, { profileState = it },
+        { listOf(auth.profile()) }, { installUser(it.single(), verified = true) })
+    fun refreshMyOrders() = load(Resources.history, myOrdersState, { myOrdersState = it }, shop::myOrders, ::showHistory)
+    fun refreshAdminCakes() = load(Resources.products, adminCakesState, { adminCakesState = it }, shop::adminCakes) { adminCakes.replaceWith(it) }
+    fun refreshOrders() = load(Resources.orders, ordersState, { ordersState = it }, shop::adminOrders) { orders.replaceWith(it) }
+    fun refreshCustomers() = load(Resources.customers, customersState, { customersState = it }, shop::customers) { serverCustomers.replaceWith(it) }
+    fun refreshAnalytics() = load(Resources.analytics, analyticsState, { analyticsState = it }, { listOf(shop.analytics()) }) { analytics = it.single() }
+    fun refreshAdmin() { syncAccount(); refreshSettings() }
+
+    private suspend fun storeOrder(value: Order, admin: Boolean) {
+        val resource = if (admin) Resources.orders else Resources.history
+        commit(resource, { owner ->
+            read(resource, owner).orEmpty().toMutableList().apply { upsert(value) { it.id } }
+        }) {
+            if (admin) orders.replaceWith(it) else showHistory(it)
         }
-        if (myOrderState.loading && detailOrderId == id) return
-        val ticket = ++detailRevision
+    }
+
+    fun refreshMyOrder(id: Long) = refreshDetail(id, false)
+    fun refreshAdminOrder(id: Long) = refreshDetail(id, true)
+
+    private fun refreshDetail(id: Long, admin: Boolean) {
+        if (id <= 0 || (admin && !isAdmin) || (!admin && user?.role != "CUSTOMER")) return
+        val cached = (if (admin) orders else myOrders).find { it.id == id }
+        if (!admin) myOrderDetail = cached
+        fun set(state: LoadState) { if (admin) adminDetailState = state else myOrderState = state }
         val started = generation
+        val resource = if (admin) Resources.orders else Resources.history
+        val key = "$started:${resource.name}"
+        val detailKey = "$key:$id"
+        if (detailOrderId == id && detailKey in running) return
         detailOrderId = id
-        myOrderDetail = null
-        myOrderState = LoadState(loading = true)
+        val ticket = ++detailRevision
+        set(when {
+            cached != null -> loaded
+            !online -> LoadState(error = offlineError)
+            else -> LoadState(loading = true)
+        })
+        if (!ready || !online) return
+        if (cached != null && (key in running || android.os.SystemClock.elapsedRealtime() - (refreshed[key] ?: -60000L) < 1500)) return
+        running.add(detailKey)
+        val revision = dataRevision
         scope.launch {
             try {
-                val result = shop.myOrder(id)
-                require(result.id == id)
-                if (ticket == detailRevision && started == generation && sessions.session.value != null) {
-                    dataRevision++
-                    myOrderDetail = result
-                    myOrders.upsert(result) { it.id }
-                    myOrderState = LoadState(loaded = true)
-                }
-            } catch (cancelled: CancellationException) { throw cancelled
-            } catch (error: Exception) {
-                if (ticket == detailRevision && started == generation) {
-                    myOrderDetail = null
-                    myOrderState = LoadState(error = error.toUiError())
-                }
-            }
+                val detail = if (admin) shop.adminOrder(id) else shop.myOrder(id)
+                require(detail.id == id)
+                if (ticket != detailRevision || started != generation) return@launch
+                if (revision == dataRevision) storeOrder(detail, admin)
+                if (ticket == detailRevision) set(loaded)
+            } catch (cancelled: CancellationException) { throw cancelled }
+            catch (error: Exception) {
+                if (ticket == detailRevision && cached == null) set(LoadState(error = error.toUiError()))
+            } finally { running.remove(detailKey) }
         }
     }
-    fun refreshAdminCakes() = load(adminCakesState, { adminCakesState = it }, protected = true, admin = true, read = { shop.adminCakes() }) { adminCakes.replaceWith(it) }
-    fun refreshAdminOrder(id: Long) = load(adminDetailState, { adminDetailState = it },
-        protected = true, admin = true, read = { shop.adminOrder(id) }) { detail ->
-        orders.upsert(detail) { it.id }
-    }
-    fun refreshOrders() = load(ordersState, { ordersState = it }, protected = true, admin = true, read = { shop.adminOrders() }) { orders.replaceWith(it) }
-    fun refreshCustomers() = load(customersState, { customersState = it }, protected = true, admin = true, read = { shop.customers() }) { serverCustomers.replaceWith(it) }
-    fun refreshAnalytics() = load(analyticsState, { analyticsState = it }, protected = true, admin = true, read = { shop.analytics() }) { analytics = it }
-    fun refreshAdmin() { refreshAdminCakes(); refreshOrders(); refreshCustomers(); refreshAnalytics(); refreshSettings() }
 
-    private suspend fun <T> mutate(key: String, admin: Boolean = false, action: suspend () -> T, accept: (T) -> Unit): Boolean {
+    private suspend fun <T> mutate(key: String, admin: Boolean = false, action: suspend () -> T, accept: suspend (T) -> Unit): Boolean {
         if (isBusy(key)) return false
+        if (!online || !network.online()) { operationError = offlineError; return false }
         if (user == null || !sessionVerified || (admin && !isAdmin)) {
             operationError = UiError("Please sign in with an authorized account.", "Войдите в аккаунт с необходимыми правами."); return false
         }
@@ -271,7 +479,11 @@ object AppStore {
         operations.add(key); operationError = null
         return try {
             val result = action()
-            if (started == generation && sessions.session.value != null) { dataRevision++; accept(result); true } else false
+            if (started != generation || sessions.session.value == null) return false
+            dataRevision++
+            refreshed.clear()
+            accept(result)
+            started == generation
         } catch (cancelled: CancellationException) { throw cancelled
         } catch (error: Exception) {
             if (started == generation) {
@@ -286,11 +498,21 @@ object AppStore {
     }
 
     suspend fun saveProfile(name: String, phone: String, email: String) = mutate("profile", action = { auth.updateProfile(name, phone, email) }) {
-        installUser(it, verified = true)
+        commit(Resources.profile, { _ -> listOf(it) }) { stored -> installUser(stored.single(), true) }
     }
     suspend fun saveBusinessSettings(value: AppSettings) = mutate("settings", admin = true, action = { shop.saveSettings(value.toRequest()) }) {
-        settings = it.applyTo(settings); settingsState = LoadState(loaded = true)
+        it.applyTo(settings)
+        commit(Resources.settings, { _ -> listOf(it) }) { stored -> showSettings(stored.single()) }
+        settingsState = loaded
     }
+    private suspend fun storeCake(value: Cake) {
+        commit(Resources.products, { owner ->
+            read(Resources.products, owner).orEmpty().toMutableList().apply { upsert(value) { it.id } }
+        }) {
+            adminCakes.replaceWith(it)
+        }
+    }
+
     fun cake(id: String) = cakes.firstOrNull { it.id == id }
     fun adminCake(id: String) = adminCakes.firstOrNull { it.id == id }
     fun newCakeId() = ""
@@ -299,14 +521,18 @@ object AppStore {
         return mutate("cake:${value.id}", admin = true, action = {
             val uploaded = if (image == null) value else value.copy(imageUrl = shop.uploadImage(image), imageKey = "")
             if (started != generation || !isAdmin) throw CancellationException("Session changed")
+            if (!network.online()) throw DisplayException(offlineError)
             if (uploaded.id.isNotBlank()) shop.updateCake(uploaded)
             else {
                 val owner = requireNotNull(user).id
                 val attempt = PendingCakeCreation(owner, BuildConfig.BASE_URL, UUID.randomUUID().toString(),
                     com.google.gson.Gson().toJson(uploaded.toRequest()))
                 withContext(NonCancellable) {
-                    val saved = withContext(Dispatchers.IO) {
-                        cakeJournal.read(owner) ?: attempt.also(cakeJournal::write)
+                    val saved = cacheLock.withLock {
+                        check(started == generation)
+                        withContext(Dispatchers.IO) {
+                            cakeJournal.read(owner) ?: attempt.also(cakeJournal::write)
+                        }
                     }
                     check(started == generation)
                     pendingCake = saved
@@ -315,12 +541,13 @@ object AppStore {
                 submitCake(attempt)
             }
         }) {
-            adminCakes.upsert(it) { it.id }; refreshCatalog(); refreshAnalytics()
+            storeCake(it); refreshCatalog(); refreshAnalytics()
         }
     }
     private suspend fun submitCake(attempt: PendingCakeCreation): Cake {
         check(isAdmin && user?.id == attempt.userId && pendingCake == attempt)
         try {
+            if (!network.online()) throw DisplayException(offlineError)
             val result = shop.createCake(attempt)
             finishCakeSubmission(attempt)
             return result
@@ -346,11 +573,15 @@ object AppStore {
     }
 
     suspend fun deleteCake(id: String) = mutate("cake:$id", admin = true, action = { shop.deleteCake(id) }) {
-        adminCakes.removeAll { it.id == id }; refreshCatalog(); refreshAnalytics()
+        commit(Resources.products, { owner ->
+            read(Resources.products, owner).orEmpty().filterNot { it.id == id }
+        }) { adminCakes.replaceWith(it) }
+        refreshCatalog()
+        refreshAnalytics()
     }
     private fun patchCake(id: String, request: CakePatchRequest) {
         scope.launch { mutate("cake:$id", admin = true, action = { shop.patchCake(id, request) }) {
-            adminCakes.upsert(it) { it.id }; refreshCatalog(); refreshAnalytics()
+            storeCake(it); refreshCatalog(); refreshAnalytics()
         } }
     }
     fun setAvailable(id: String, available: Boolean) = patchCake(id, CakePatchRequest(available = available))
@@ -358,7 +589,7 @@ object AppStore {
     fun order(id: Long) = orders.firstOrNull { it.id == id } ?: myOrders.firstOrNull { it.id == id }
     fun setOrderStatus(id: Long, status: OrderStatus) {
         scope.launch { mutate("order:$id", admin = true, action = { shop.changeStatus(id, status) }) {
-            orders.upsert(it) { it.id }; refreshAnalytics(); refreshAdminCakes(); refreshCatalog()
+            storeOrder(it, true); refreshAnalytics(); refreshAdminCakes(); refreshCatalog()
         } }
     }
     fun customers(): List<Customer> = serverCustomers
@@ -426,7 +657,7 @@ object AppStore {
 
     /** A quote never submits an order or writes the retry journal. */
     suspend fun reviewOrder(input: CheckoutRequest): CheckoutReview? {
-        if (checkoutLocked || !sessionVerified || user?.role != "CUSTOMER" || !canCheckoutCart()) return null
+        if (!online || !network.online() || checkoutLocked || !sessionVerified || user?.role != "CUSTOMER" || !canCheckoutCart()) return null
         val started = generation
         checkoutState = LoadState(loading = true)
         return try {
@@ -448,7 +679,7 @@ object AppStore {
     }
 
     suspend fun placeOrder(draft: CheckoutRequest, review: CheckoutReview?): Order? {
-        if (checkoutState.loading) return null
+        if (checkoutState.loading || !online || !network.online() || !sessionVerified || user?.role != "CUSTOMER") return null
         val owner = user?.id ?: return null
         val started = generation
         val previous = pendingCheckout
@@ -479,14 +710,20 @@ object AppStore {
                 else -> previous.copy(cartRevision = cartRevision)
             }
             attempted = pending
-            withContext(Dispatchers.IO) { journal.write(pending.copy(uncertain = true)) }
+            cacheLock.withLock {
+                if (started != generation) return null
+                withContext(Dispatchers.IO) { journal.write(pending.copy(uncertain = true)) }
+            }
             if (started != generation || sessions.session.value?.user?.id != owner) return null
             pendingCheckout = pending.copy(uncertain = true)
+            if (!network.online()) throw DisplayException(offlineError)
             val order = shop.checkout(pending.key, input)
             if (started != generation || sessions.session.value == null) return null
             dataRevision++
-            myOrders.upsert(order) { it.id }
-            // A journal may be replayed after switching accounts and editing the shared cart.
+            refreshed.clear()
+            storeOrder(order, false)
+            if (started != generation) return null
+            clearDraft("checkout")
             // Consume only the unchanged draft that produced this attempt.
             if (cartRevision == pending.cartRevision) {
                 cart.clear()
@@ -494,6 +731,7 @@ object AppStore {
             // Flush even on a replay whose earlier cart commit failed before journal cleanup.
             saveCart(synchronous = true)
             withContext(Dispatchers.IO) { journal.clear(owner) }
+            if (started != generation) return null
             pendingCheckout = null; checkoutState = LoadState(loaded = true); myOrderState = LoadState(loaded = true)
             refreshCatalog(); refreshMyOrders()
             order
@@ -508,7 +746,11 @@ object AppStore {
                 if (rejected) {
                     val rejectedAttempt = attempted?.copy(uncertain = false)
                     pendingCheckout = rejectedAttempt
-                    withContext(Dispatchers.IO) { runCatching { rejectedAttempt?.let { journal.write(it) } } }
+                    cacheLock.withLock {
+                        if (started == generation) withContext(Dispatchers.IO) {
+                            runCatching { rejectedAttempt?.let { journal.write(it) } }
+                        }
+                    }
                 }
                 if (started == generation) {
                     checkoutState = LoadState(error = issue)
@@ -524,7 +766,7 @@ object AppStore {
         set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0); add(Calendar.DAY_OF_YEAR, -daysAgo)
     }.timeInMillis
     fun isToday(time: Long) = time >= startOfDay() && time < startOfDay() + DAY
-    private fun <T> MutableList<T>.replaceWith(values: List<T>) { clear(); addAll(values) }
+    private fun <T> MutableList<T>.replaceWith(values: List<T>) { if (this != values) { clear(); addAll(values) } }
     private fun <T, K> MutableList<T>.upsert(value: T, key: (T) -> K) {
         val index = indexOfFirst { key(it) == key(value) }; if (index < 0) add(0, value) else set(index, value)
     }

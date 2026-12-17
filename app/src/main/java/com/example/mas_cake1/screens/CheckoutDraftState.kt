@@ -3,7 +3,7 @@ package com.example.mas_cake1.ui.screens
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.listSaver
 
-/** Unsent form values live in SavedState; the journal remains authoritative for submission attempts. */
+/** SavedState complements the persistent account draft; the journal remains authoritative for submission attempts. */
 internal class CheckoutDraftState(
     isDelivery: Boolean,
     name: String,

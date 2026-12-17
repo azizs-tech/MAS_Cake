@@ -165,7 +165,7 @@ private fun CategoryRow(onSelect: (CakeCategory) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val width = ((maxWidth - 24.dp) / 3).coerceIn(86.dp * LocalDensity.current.fontScale, 240.dp * LocalDensity.current.fontScale)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            items(CakeCategory.entries) { category ->
+            items(AppStore.categories) { category ->
                 Column(
                     Modifier.width(width).clip(RoundedCornerShape(16.dp)).clickable { onSelect(category) }.padding(bottom = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally

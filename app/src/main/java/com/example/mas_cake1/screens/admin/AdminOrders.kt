@@ -153,7 +153,7 @@ fun OrderCard(order: Order, onClick: () -> Unit, showNextButton: Boolean = false
                 if (showNextButton && next != null) {
                     Button(
                         onClick = { AppStore.setOrderStatus(order.id, next) },
-                        enabled = !AppStore.isBusy("order:${order.id}"),
+                        enabled = AppStore.canWrite && !AppStore.isBusy("order:${order.id}"),
                         shape = RoundedCornerShape(10.dp),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = statusColor(next), contentColor = androidx.compose.ui.graphics.Color.White)
@@ -220,8 +220,8 @@ fun AdminOrderDetailScreen(orderId: Long, onBack: () -> Unit) {
                     val next = order.nextStatus
                     if (next != null) {
                         Spacer(Modifier.height(16.dp))
-                        PrimaryButton(tr("Move to: ${next.titleEn}", "Перевести в: ${next.titleRu}"), enabled = !AppStore.isBusy("order:${order.id}"), onClick = { AppStore.setOrderStatus(order.id, next) }, height = 50.dp)
-                        TextButton(enabled = !AppStore.isBusy("order:${order.id}"), onClick = { confirmCancel = true }, modifier = Modifier.fillMaxWidth()) {
+                        PrimaryButton(tr("Move to: ${next.titleEn}", "Перевести в: ${next.titleRu}"), enabled = AppStore.canWrite && !AppStore.isBusy("order:${order.id}"), onClick = { AppStore.setOrderStatus(order.id, next) }, height = 50.dp)
+                        TextButton(enabled = AppStore.canWrite && !AppStore.isBusy("order:${order.id}"), onClick = { confirmCancel = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(tr("Cancel order", "Отменить заказ"), color = Strawberry)
                         }
                     }

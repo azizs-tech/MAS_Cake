@@ -9,12 +9,17 @@ class ApiClient(sessions: SessionStore) {
         require(it.isHttps) { "Release BASE_URL must use HTTPS" }
         require(it.encodedUsername.isEmpty() && it.encodedPassword.isEmpty()) { "BASE_URL cannot contain credentials" }
     }
+    private class Credentials(val token: String?)
+
     private val client = bakeryHttp { chain ->
         val request = chain.request()
         val path = request.url.encodedPath
         val protected = path == "/api/v1/me" || path.startsWith("/api/v1/shop/admin/") ||
             path.startsWith("/api/v1/shop/orders")
-        val token = if (protected) sessions.session.value?.accessToken else null
+        val token = if (protected) request.tag(Credentials::class.java)?.token else null
+        if (protected && (token == null || token != sessions.session.value?.accessToken)) {
+            throw java.io.IOException("Session changed")
+        }
         val authorized = request.newBuilder().header("Accept", "application/json").apply {
             if (token != null) header("Authorization", "Bearer $token")
         }.build()
@@ -25,7 +30,11 @@ class ApiClient(sessions: SessionStore) {
 
     val retrofit: Retrofit = Retrofit.Builder()
         .baseUrl(baseUrl)
-        .client(client)
+        // Bind before OkHttp queues the request, so it cannot run as the next account.
+        .callFactory { request ->
+            val credentials = Credentials(sessions.session.value?.accessToken)
+            client.newCall(request.newBuilder().tag(Credentials::class.java, credentials).build())
+        }
         .addConverterFactory(ApiJsonConverterFactory())
         .build()
 }

@@ -39,7 +39,9 @@ fun CheckoutScreen(onBackClicked: () -> Unit, onOrderPlaced: (Order) -> Unit) {
     val ownerId = AppStore.user?.id
     val draft = rememberSaveable(ownerId, pending?.key,
         saver = CheckoutDraftState.saver(ownerId, BuildConfig.BASE_URL, pending?.key)) {
-        CheckoutDraftState(saved?.isDelivery ?: true, saved?.customerName ?: settings.userName,
+        val fields = AppStore.draft("checkout")?.takeIf { it.size == 6 && pending?.uncertain != true }
+        if (fields != null) CheckoutDraftState(fields[0].toBoolean(), fields[1], fields[2], fields[3], fields[4], fields[5])
+        else CheckoutDraftState(saved?.isDelivery ?: true, saved?.customerName ?: settings.userName,
             saved?.phone ?: settings.userPhone, saved?.address.orEmpty(),
             CheckoutTime.display(saved?.dateTime.orEmpty()), saved?.specialRequest.orEmpty())
     }
@@ -64,8 +66,12 @@ fun CheckoutScreen(onBackClicked: () -> Unit, onOrderPlaced: (Order) -> Unit) {
         }
     )
     // A changed draft or a recreated screen always needs a fresh review.
-    var review by remember(ownerId, input) { mutableStateOf<CheckoutReview?>(null) }
-    val customer = AppStore.sessionVerified && AppStore.user?.role == "CUSTOMER"
+    var review by remember(ownerId, input, AppStore.online) { mutableStateOf<CheckoutReview?>(null) }
+    val fields = listOf(isDelivery.toString(), name, phone, address, date, request)
+    LaunchedEffect(fields) {
+        if (!retry && ownerId == AppStore.user?.id && !AppStore.checkoutState.loaded) AppStore.saveDraft("checkout", fields)
+    }
+    val customer = AppStore.user?.role == "CUSTOMER"
     val canOrder = customer && (retry || AppStore.canCheckoutCart())
     val timeError = if (retry) null else CheckoutTime.error(selectedTime, settings)
     val serverError = AppStore.checkoutState.error
@@ -158,7 +164,7 @@ fun CheckoutScreen(onBackClicked: () -> Unit, onOrderPlaced: (Order) -> Unit) {
                     retry -> tr("Check submission", "Проверить отправку")
                     else -> tr("Review order", "Проверить заказ")
                 },
-                enabled = canOrder && !busy,
+                enabled = canOrder && AppStore.online && AppStore.sessionVerified && !busy,
                 onClick = {
                     focus.clearFocus()
                     if (retry) confirm(null)
