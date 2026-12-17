@@ -40,7 +40,7 @@ fun CustomerOrderCard(order: Order, onClick: () -> Unit) {
             StatusChip(order.status)
             Text(created, color = Mas.colors.textMuted, fontSize = 13.sp)
             order.items.forEach { item ->
-                Text("• ${item.title(en)}, ${formatKg(item.weightKg, en)} ×${item.quantity}", color = Mas.colors.text, fontSize = 14.sp)
+                Text("• ${item.title(en)} · ${item.quantityLabel(en)}", color = Mas.colors.text, fontSize = 14.sp)
             }
             Text(formatRub(order.total), fontWeight = FontWeight.Bold, color = Mas.colors.accent)
         }
@@ -76,14 +76,14 @@ fun CustomerOrderDetails(order: Order, onRefresh: () -> Unit, modifier: Modifier
         InfoRow(if (order.isDelivery) Icons.Default.LocationOn else Icons.Default.Storefront,
             if (order.isDelivery) tr("Courier delivery", "Доставка курьером") else tr("Pickup from bakery", "Самовывоз из кондитерской"))
         if (order.isDelivery) Text(order.address, color = Mas.colors.text)
-        InfoRow(Icons.Default.Schedule, order.dateTime)
+        InfoRow(Icons.Default.Schedule, CheckoutTime.display(order.dateTime))
         Text(tr("Special requests", "Пожелания"), color = Mas.colors.text, fontWeight = FontWeight.Bold)
         Text(order.specialRequest.ifBlank { if (en) "None" else "Нет" }, color = Mas.colors.text)
         Text(tr("Items", "Состав заказа"), color = Mas.colors.text, fontWeight = FontWeight.Bold)
         order.items.forEach { item ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.title(en), color = Mas.colors.text, fontWeight = FontWeight.SemiBold)
-                Text("${formatKg(item.weightKg, en)} × ${item.quantity}", color = Mas.colors.textMuted)
+                Text(item.quantityLabel(en), color = Mas.colors.textMuted)
                 Text("${formatRub(item.unitPrice)} × ${item.quantity} = ${formatRub(item.unitPrice * item.quantity)}", color = Mas.colors.text)
             }
         }

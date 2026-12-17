@@ -42,6 +42,14 @@ data class Cake(
     fun priceFor(weightKg: Double): Long =
         if (isPerPiece) pricePerKg else (pricePerKg * weightKg).roundToLong()
 
+    fun hasDiscount(settings: AppSettings) = onPromo && settings.promoEnabled && settings.discountPercent > 0
+
+    /** Estimate for one cake. The cart rounds the discount once for all eligible items. */
+    fun salePrice(settings: AppSettings, weightKg: Double = 1.0): Long {
+        val price = priceFor(weightKg)
+        return if (onPromo) price - settings.promoDiscount(price) else price
+    }
+
     val isLowStock get() = available && stock in 1..3
     val canOrder get() = available && stock > 0
 }
@@ -110,9 +118,21 @@ data class OrderItem(
     val weightKg: Double,
     val quantity: Int,
     val unitPrice: Long,
-    val nameRu: String = name
+    val nameRu: String = name,
+    val saleUnit: String? = null
 ) {
     fun title(english: Boolean) = if (english) name else nameRu.ifBlank { name }
+
+    fun quantityLabel(english: Boolean) = when (saleUnit) {
+        "KG" -> "${formatKg(weightKg, english)} × $quantity"
+        "PIECE" -> when {
+            !english -> "$quantity шт."
+            quantity == 1 -> "1 piece"
+            else -> "$quantity pieces"
+        }
+        // Historical orders may lack a unit, even when weightKg is 1.
+        else -> "× $quantity"
+    }
 }
 
 data class Order(
@@ -157,12 +177,18 @@ data class AppSettings(
     val openTime: String = "",
     val closeTime: String = "",
     val contactPhone: String = ""
-)
+) {
+    // Match shop.BuildOrder: round the discount (not the resulting price) to whole rubles.
+    fun promoDiscount(eligibleAmount: Long): Long =
+        if (promoEnabled) (eligibleAmount * discountPercent + 50) / 100 else 0
 
-/** "1 kg", "1.5 кг" ... */
+    val alwaysFreeDelivery get() = deliveryFee == 0L || freeDeliveryFrom == 0L
+}
+
+/** "1 kg", "1,5 кг" ... */
 fun formatKg(kg: Double, english: Boolean): String {
     val number = if (kg % 1.0 == 0.0) kg.toInt().toString() else kg.toString()
-    return number + if (english) " kg" else " кг"
+    return if (english) "$number kg" else "${number.replace('.', ',')} кг"
 }
 
 /** 12500 -> "12 500 ₽" */

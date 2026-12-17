@@ -40,6 +40,9 @@ class CustomerOrderDetailsTest {
         for (text in listOf("QA Buyer", "+79991234567", "Courier delivery", "QA Address 7", "No nuts, please", "Snapshot cake")) {
             compose.onNodeWithText(text).performScrollTo().assertIsDisplayed()
         }
+        compose.onNodeWithText("05.12.2026 14:30").performScrollTo().assertIsDisplayed()
+        // The old order has no recorded sale unit. Its weight is not evidence that it sold by kg.
+        compose.onNodeWithText("× 2").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("2 850 ₽").performScrollTo().assertIsDisplayed()
     }
 

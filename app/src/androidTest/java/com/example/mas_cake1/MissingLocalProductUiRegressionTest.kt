@@ -3,6 +3,7 @@ package com.example.mas_cake1
 import android.content.Context
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.MutableState
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -10,11 +11,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.mas_cake1.data.AppSettings
 import com.example.mas_cake1.data.AppStore
+import com.example.mas_cake1.data.CakeCategory
 import com.example.mas_cake1.data.Cake
 import com.example.mas_cake1.data.CartItem
 import com.example.mas_cake1.data.CartProductSnapshot
 import com.example.mas_cake1.data.remote.LoadState
+import com.example.mas_cake1.data.remote.UiError
 import com.example.mas_cake1.ui.screens.CartScreen
 import com.example.mas_cake1.ui.screens.FavoritesScreen
 import org.junit.After
@@ -44,7 +48,7 @@ class MissingLocalProductUiRegressionTest {
         originalCart = AppStore.cart.toList()
         originalCakes = AppStore.cakes.toList()
         originalFavorites = AppStore.favorites.toList()
-        listOf("catalogState", "checkoutState", "pendingCheckout").forEach { originalStates[it] = state(it).value }
+        listOf("catalogState", "settingsState", "settings", "checkoutState", "pendingCheckout").forEach { originalStates[it] = state(it).value }
         preferences.edit().clear().commit()
         AppStore.cart.clear()
         AppStore.cakes.clear()
@@ -52,6 +56,7 @@ class MissingLocalProductUiRegressionTest {
         storeField("prefs").set(AppStore, preferences)
         storeField("cartRevision").setLong(AppStore, 0L)
         setState("catalogState", LoadState(loaded = true))
+        setState("settingsState", LoadState(loaded = true))
         setState("checkoutState", LoadState())
         setState("pendingCheckout", null)
     }
@@ -123,6 +128,28 @@ class MissingLocalProductUiRegressionTest {
         compose.onNodeWithText("0 ₽").assertDoesNotExist()
         compose.onNodeWithText("secret-legacy-uuid").assertDoesNotExist()
         compose.onNodeWithText("Proceed to Checkout").assertIsNotEnabled()
+    }
+
+    @Test
+    fun settingsFailureHidesStaleTotalsUntilBothSourcesAreReady() {
+        AppStore.cakes.add(Cake("honey", "Honey", "Медовик", CakeCategory.BIRTHDAY, 3300, onPromo = true))
+        AppStore.cart.add(CartItem("honey", 1.5))
+        setState("settings", AppSettings(promoEnabled = true, discountPercent = 15, deliveryFee = 300, freeDeliveryFrom = 7000))
+        setState("settingsState", LoadState(error = UiError("Offline", "Нет связи")))
+        compose.setContent { MaterialTheme { CartScreen({}, {}) } }
+
+        compose.onNodeWithText("Refresh prices and availability").assertExists()
+        compose.onNodeWithText("Total").assertDoesNotExist()
+        compose.onNodeWithText("Proceed to Checkout").assertIsNotEnabled()
+
+        compose.runOnIdle { setState("settingsState", LoadState(loaded = true)) }
+        compose.onNodeWithText("2 050 ₽ more for free delivery").assertExists()
+        compose.onNodeWithText("4 507 ₽").assertExists()
+        compose.onNodeWithText("Proceed to Checkout").assertIsEnabled()
+
+        compose.onNodeWithContentDescription("Increase").performClick()
+        compose.onNodeWithText("Free").assertExists()
+        compose.onNodeWithText("8 415 ₽").assertExists()
     }
 
     private fun setState(name: String, value: Any?) {

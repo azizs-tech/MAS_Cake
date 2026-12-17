@@ -62,7 +62,19 @@ data class CheckoutRequest(
     @SerializedName("address") val address: String,
     @SerializedName("dateTime") val dateTime: String,
     @SerializedName("specialRequest") val specialRequest: String,
-    @SerializedName("items") val items: List<CartItemDto>
+    @SerializedName("items") val items: List<CartItemDto>,
+    // Omit this on quote requests and retries of orders created by older clients.
+    @SerializedName("quoteId") val quoteId: String? = null
+)
+
+data class QuoteDto(
+    @SerializedName("quoteId") val quoteId: String,
+    @SerializedName("expiresAt") val expiresAt: String,
+    @SerializedName("items") val items: List<OrderItemDto>,
+    @SerializedName("subtotal") val subtotal: Long,
+    @SerializedName("deliveryFee") val deliveryFee: Long,
+    @SerializedName("discount") val discount: Long,
+    @SerializedName("total") val total: Long
 )
 
 data class OrderItemDto(
@@ -71,7 +83,8 @@ data class OrderItemDto(
     @SerializedName("nameRu") val nameRu: String?,
     @SerializedName("weightKg") val weightKg: Double,
     @SerializedName("quantity") val quantity: Int,
-    @SerializedName("unitPrice") val unitPrice: Long
+    @SerializedName("unitPrice") val unitPrice: Long,
+    @SerializedName("saleUnit") val saleUnit: String? = null
 )
 
 data class OrderDto(
@@ -154,11 +167,13 @@ fun SettingsDto.applyTo(current: AppSettings): AppSettings {
 
 fun AppSettings.toRequest() = SettingsDto(promoEnabled, discountPercent, deliveryFee, freeDeliveryFrom, openTime, closeTime, contactPhone)
 
+fun OrderItemDto.toModel() = OrderItem(cakeId, name, weightKg, quantity, unitPrice, nameRu ?: name, saleUnit)
+
 fun OrderDto.toModel(): Order {
     require(id > 0 && createdAt > 0 && items.isNotEmpty() && total >= 0)
     return Order(
         id, customerName, phone, isDelivery, address, dateTime, specialRequest,
-        items.map { OrderItem(it.cakeId, it.name, it.weightKg, it.quantity, it.unitPrice, it.nameRu ?: it.name) },
+        items.map { it.toModel() },
         subtotal, deliveryFee, discount, total, OrderStatus.valueOf(status), createdAt
     )
 }

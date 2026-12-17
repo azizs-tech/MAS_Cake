@@ -15,6 +15,8 @@ interface ShopApi {
     suspend fun myOrders(@Query("limit") limit: Int, @Query("offset") offset: Int): List<OrderDto>
     @GET("api/v1/shop/orders/{id}")
     suspend fun myOrder(@Path("id") id: Long): OrderDto
+    @POST("api/v1/shop/orders/quote")
+    suspend fun quote(@Body request: CheckoutRequest): QuoteDto
     @POST("api/v1/shop/orders")
     suspend fun checkout(@Header("Idempotency-Key") key: String, @Body request: CheckoutRequest): OrderDto
 

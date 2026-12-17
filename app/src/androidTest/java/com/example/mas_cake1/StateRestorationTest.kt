@@ -67,6 +67,23 @@ class StateRestorationTest {
         compose.onNode(hasText("Delivery address") and hasSetTextAction()).assertTextContains("Draft Street 42")
     }
 
+    @Test
+    fun checkoutOffersPickerAndExplainsInvalidDatesBeforeSubmission() {
+        compose.setContent {
+            MAS_CAKE1Theme {
+                CompositionLocalProvider(LocalEnglish provides true) {
+                    CheckoutScreen(onBackClicked = {}, onOrderPlaced = { error("No order expected") })
+                }
+            }
+        }
+        compose.onNodeWithText("Review order").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithContentDescription("Select date and time").assertExists()
+        replace("Date and time", "31.02.2030 14:00")
+        compose.onNodeWithText("Use DD.MM.YYYY HH:MM or select a date on the calendar.").assertExists()
+        replace("Date and time", "01.01.2000 14:00")
+        compose.onNodeWithText("Select a time in the future.").assertExists()
+    }
+
     private fun replace(label: String, value: String) {
         compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextReplacement(value)
     }

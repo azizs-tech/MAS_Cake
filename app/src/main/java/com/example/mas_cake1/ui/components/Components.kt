@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,9 +20,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.outlined.Cake
+import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -56,6 +62,8 @@ import com.example.mas_cake1.ui.theme.Mas
 import com.example.mas_cake1.ui.theme.Pistachio
 import com.example.mas_cake1.ui.theme.Blueberry
 import com.example.mas_cake1.ui.theme.Butter
+import com.example.mas_cake1.ui.theme.ChocolateBrown
+import com.example.mas_cake1.ui.theme.Raspberry
 import com.example.mas_cake1.ui.theme.Strawberry
 import com.example.mas_cake1.ui.theme.tr
 import com.example.mas_cake1.BuildConfig
@@ -66,22 +74,22 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 /** Shows a built-in drawable, or the photo the admin uploaded. */
 @Composable
 fun CakeImage(cake: Cake?, modifier: Modifier = Modifier, previewUri: android.net.Uri? = null) {
-    val model: Any? = when {
-        previewUri != null -> previewUri
-        cake == null -> null
-        cake.imageUrl.isNotBlank() -> BuildConfig.BASE_URL.toHttpUrl().resolve(cake.imageUrl)?.toString()
-        else -> CakeCatalog.drawableFor(cake.imageKey)
+    val remote = cake?.imageUrl?.takeIf { it.isNotBlank() }?.let {
+        BuildConfig.BASE_URL.toHttpUrl().resolve(it)?.toString()
     }
-    Box(modifier.background(Mas.colors.shimmer)) {
+    var failed by remember(remote) { mutableStateOf(false) }
+    val model = previewUri ?: remote?.takeUnless { failed } ?: cake?.imageKey?.let(CakeCatalog::drawableFor)
+    Box(modifier.background(Mas.colors.shimmer), contentAlignment = Alignment.Center) {
         if (model != null) {
             AsyncImage(
                 model = model,
-                contentDescription = cake?.nameEn,
+                contentDescription = cake?.name(LocalEnglish.current),
                 contentScale = ContentScale.Crop,
+                onError = { if (previewUri == null) failed = true },
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            Text("🎂", fontSize = 32.sp, modifier = Modifier.align(Alignment.Center))
+            Icon(Icons.Outlined.Cake, null, tint = Mas.colors.textMuted, modifier = Modifier.size(32.dp))
         }
     }
 }
@@ -91,18 +99,24 @@ fun CakeImage(cake: Cake?, modifier: Modifier = Modifier, previewUri: android.ne
 @Composable
 fun FavoriteButton(cakeId: String, modifier: Modifier = Modifier, onImage: Boolean = true) {
     val fav = AppStore.isFavorite(cakeId)
-    IconButton(
-        onClick = { AppStore.toggleFavorite(cakeId) },
-        modifier = modifier
-            .size(36.dp)
-            .then(if (onImage) Modifier.background(Color.White.copy(alpha = 0.9f), CircleShape) else Modifier)
+    IconToggleButton(
+        checked = fav,
+        onCheckedChange = { AppStore.toggleFavorite(cakeId) },
+        modifier = modifier.size(48.dp)
     ) {
-        Icon(
-            if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            contentDescription = tr("Favorite", "Избранное"),
-            tint = if (fav) Strawberry else if (onImage) Color(0xFF4A2C2A) else Mas.colors.text,
-            modifier = Modifier.size(20.dp)
-        )
+        Box(
+            if (onImage) Modifier.size(36.dp).background(Color.White.copy(alpha = 0.94f), CircleShape) else Modifier,
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                contentDescription = if (fav) tr("Remove from favorites", "Убрать из избранного")
+                    else tr("Add to favorites", "В избранное"),
+                tint = if (onImage) { if (fav) Raspberry else ChocolateBrown }
+                    else if (fav) Mas.colors.offer else Mas.colors.text,
+                modifier = Modifier.size(21.dp)
+            )
+        }
     }
 }
 
@@ -112,21 +126,22 @@ fun FavoriteButton(cakeId: String, modifier: Modifier = Modifier, onImage: Boole
 fun CakeGridCard(cake: Cake, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val en = LocalEnglish.current
     Card(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = Mas.colors.surface),
-        elevation = CardDefaults.cardElevation(2.dp)
+        border = BorderStroke(1.dp, Mas.colors.divider)
     ) {
         Box {
             CakeImage(cake, Modifier.fillMaxWidth().aspectRatio(1f).alpha(if (cake.canOrder) 1f else 0.45f))
-            FavoriteButton(cake.id, Modifier.align(Alignment.TopEnd).padding(8.dp))
+            FavoriteButton(cake.id, Modifier.align(Alignment.TopEnd).padding(2.dp))
             if (!cake.canOrder) StockBadge(tr("Out of stock", "Нет в наличии"), Strawberry, Modifier.align(Alignment.BottomStart).padding(8.dp))
-            else if (cake.onPromo && AppStore.settings.promoEnabled) StockBadge("-${AppStore.settings.discountPercent}%", Strawberry, Modifier.align(Alignment.TopStart).padding(8.dp))
+            else if (cake.hasDiscount(AppStore.settings)) StockBadge("−${AppStore.settings.discountPercent}%", Raspberry, Modifier.align(Alignment.BottomStart).padding(8.dp))
         }
         Column(Modifier.padding(12.dp)) {
-            Text(cake.name(en), color = Mas.colors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
+            Text(cake.name(en), color = Mas.colors.text, fontWeight = FontWeight.Bold, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, minLines = 2)
             Spacer(Modifier.height(4.dp))
-            Text(priceLabel(cake), color = Mas.colors.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            CatalogPrice(cake)
         }
     }
 }
@@ -135,9 +150,10 @@ fun CakeGridCard(cake: Cake, onClick: () -> Unit, modifier: Modifier = Modifier)
 fun CakeRowCard(cake: Cake, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val en = LocalEnglish.current
     Card(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onClick),
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Mas.colors.surface),
-        elevation = CardDefaults.cardElevation(2.dp),
+        border = BorderStroke(1.dp, Mas.colors.divider),
         shape = RoundedCornerShape(14.dp)
     ) {
         Row(Modifier.padding(12.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -146,10 +162,13 @@ fun CakeRowCard(cake: Cake, onClick: () -> Unit, modifier: Modifier = Modifier) 
             Column(Modifier.weight(1f)) {
                 Text(cake.name(en), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Mas.colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
-                Text(priceLabel(cake), color = Mas.colors.accent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                CatalogPrice(cake)
                 if (!cake.canOrder) {
                     Spacer(Modifier.height(6.dp))
                     StockBadge(tr("Out of stock", "Нет в наличии"), Strawberry)
+                } else if (cake.hasDiscount(AppStore.settings)) {
+                    Spacer(Modifier.height(6.dp))
+                    StockBadge("−${AppStore.settings.discountPercent}%", Raspberry)
                 } else if (CakeTag.BESTSELLER in cake.tags) {
                     Spacer(Modifier.height(6.dp))
                     StockBadge(tr("Bestseller", "Хит"), Pistachio)
@@ -161,16 +180,28 @@ fun CakeRowCard(cake: Cake, onClick: () -> Unit, modifier: Modifier = Modifier) 
 }
 
 @Composable
-fun priceLabel(cake: Cake): String =
-    if (cake.isPerPiece) tr("${formatRub(cake.pricePerKg)} / pc", "${formatRub(cake.pricePerKg)} / шт")
-    else tr("${formatRub(cake.pricePerKg)} / kg", "${formatRub(cake.pricePerKg)} / кг")
+private fun CatalogPrice(cake: Cake, compact: Boolean = false) {
+    val settings = AppStore.settings
+    Text(
+        priceLabel(cake, cake.salePrice(settings)),
+        color = if (cake.hasDiscount(settings)) Mas.colors.offer else Mas.colors.text,
+        fontWeight = FontWeight.Bold,
+        fontSize = if (compact) 13.sp else 15.sp,
+        lineHeight = 20.sp
+    )
+}
+
+@Composable
+fun priceLabel(cake: Cake, price: Long = cake.pricePerKg): String =
+    formatRub(price) + if (cake.isPerPiece) tr(" / pc", " / шт") else tr(" / kg", " / кг")
 
 @Composable
 fun StockBadge(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text,
         color = Color.White,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
         fontWeight = FontWeight.Bold,
         modifier = modifier.background(color, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp)
     )
@@ -186,7 +217,7 @@ fun CakeStrip(cakes: List<Cake>, onCakeClick: (String) -> Unit) {
                 CakeImage(cake, Modifier.size(120.dp).clip(RoundedCornerShape(14.dp)))
                 Spacer(Modifier.height(6.dp))
                 Text(cake.name(en), color = Mas.colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(priceLabel(cake), color = Mas.colors.accent, fontSize = 12.sp)
+                CatalogPrice(cake, compact = true)
             }
         }
     }
@@ -312,11 +343,11 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().height(height),
+        modifier = modifier.fillMaxWidth().heightIn(min = height),
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(containerColor = Mas.colors.primary, contentColor = Mas.colors.onPrimary)
     ) {
-        Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(text, fontSize = 17.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     }
 }
 
@@ -338,12 +369,10 @@ fun BackTopBar(title: String, onBack: () -> Unit, actions: @Composable RowScope.
 @Composable
 fun LanguageToggle(onToggle: () -> Unit) {
     TextButton(onClick = onToggle) {
-        Text(
-            text = if (LocalEnglish.current) "RU 🇷🇺" else "EN 🇬🇧",
-            color = Mas.colors.text,
-            fontWeight = FontWeight.Bold,
-            fontSize = 16.sp
-        )
+        Icon(Icons.Outlined.Language, contentDescription = tr("Switch to Russian", "Переключить на английский"),
+            tint = Mas.colors.text, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(if (LocalEnglish.current) "RU" else "EN", color = Mas.colors.text, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -386,7 +415,7 @@ fun PriceBreakdown(subtotal: Long, delivery: Long, discount: Long, isDelivery: B
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            BreakdownRow(tr("Subtotal", "Сумма"), formatRub(subtotal))
+            BreakdownRow(if (discount > 0) tr("Before discount", "До скидки") else tr("Subtotal", "Сумма"), formatRub(subtotal))
             BreakdownRow(
                 tr("Delivery", "Доставка"),
                 when {
@@ -395,7 +424,7 @@ fun PriceBreakdown(subtotal: Long, delivery: Long, discount: Long, isDelivery: B
                     else -> formatRub(delivery)
                 }
             )
-            if (discount > 0) BreakdownRow(tr("Discount", "Скидка"), "-" + formatRub(discount), valueColor = Strawberry)
+            if (discount > 0) BreakdownRow(tr("Discount", "Скидка"), "-" + formatRub(discount), valueColor = Mas.colors.offer)
             HorizontalDivider(color = Mas.colors.divider)
             BreakdownRow(tr("Total", "Итого"), formatRub(total), bold = true)
         }

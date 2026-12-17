@@ -2,4 +2,12 @@
 <resources>
 
     <style name="Theme.MAS_Cake1" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="MasPickerLight" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#89263F</item>
+        <item name="android:colorControlActivated">#89263F</item>
+    </style>
+    <style name="MasPickerDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#FFB4C4</item>
+        <item name="android:colorControlActivated">#FFB4C4</item>
+    </style>
 </resources>

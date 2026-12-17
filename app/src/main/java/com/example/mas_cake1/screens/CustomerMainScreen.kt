@@ -1,10 +1,12 @@
 package com.example.mas_cake1.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.sp
 import com.example.mas_cake1.data.AppStore
@@ -33,10 +35,10 @@ fun CustomerMainScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val addedText = tr("Added to cart ✔", "Добавлено в корзину ✔")
+    val addedText = tr("Added to cart", "Добавлено в корзину")
     val viewCartText = tr("View cart", "В корзину")
 
-    // Used by the Promo tab: shows "Added to cart ✔" with a shortcut to the cart.
+    // Used by the Promo tab: shows "Added to cart" with a shortcut to the cart.
     val showAddedSnackbar: () -> Unit = {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -52,6 +54,7 @@ fun CustomerMainScreen(
         tr("Cart", "Корзина") to Icons.Outlined.ShoppingCart,
         tr("Profile", "Профиль") to Icons.Outlined.Person
     )
+    val tabState = rememberSaveableStateHolder()
     val cartCount = AppStore.cartCount
     LaunchedEffect(selectedTab) {
         if (selectedTab == 4) { if (AppStore.user != null) AppStore.refreshProfile() }
@@ -69,7 +72,9 @@ fun CustomerMainScreen(
                                 BadgedBox(badge = { Badge { Text("$cartCount") } }) { Icon(icon, contentDescription = title) }
                             } else Icon(icon, contentDescription = title)
                         },
-                        label = { Text(title, fontSize = 12.sp) },
+                        label = {
+                            Text(title, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 12.sp))
+                        },
                         selected = selectedTab == index,
                         onClick = { onTabSelected(index) },
                         colors = NavigationBarItemDefaults.colors(
@@ -85,31 +90,34 @@ fun CustomerMainScreen(
         },
         containerColor = Mas.colors.background
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
+        Box(modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)) {
             val state = if (selectedTab == 3 || selectedTab == 4) LoadState(loaded = true)
                 else combineStates(AppStore.catalogState, AppStore.settingsState)
             RemoteContent(state, onRetry = {
                 if (selectedTab == 4) AppStore.refreshProfile() else { AppStore.refreshCatalog(); AppStore.refreshSettings() }
             }) {
-            when (selectedTab) {
-                0 -> HomeScreen(
-                    onCategorySelected = onOpenCategory,
-                    onOpenPromos = { onTabSelected(1) },
-                    onOpenCake = onOpenCake,
-                    onSearch = onSearch,
-                    onLanguageToggle = onLanguageToggle
-                )
-                1 -> PromoContent(onOpenCake = onOpenCake, onAdded = showAddedSnackbar)
-                2 -> MenuContent(onOpenCake = onOpenCake)
-                3 -> CartScreen(onCheckoutClicked = onCheckout, onBrowse = { onTabSelected(2) })
-                4 -> ProfileScreen(
-                    onEditProfile = onEditProfile,
-                    onFavorites = onFavorites,
-                    onMyOrders = onMyOrders,
-                    onSettings = onSettings,
-                    onLogout = onLogout
-                )
-            }
+                tabState.SaveableStateProvider(selectedTab) {
+                    when (selectedTab) {
+                        0 -> HomeScreen(
+                            onCategorySelected = onOpenCategory,
+                            onOpenPromos = { onTabSelected(1) },
+                            onOpenMenu = { tabState.removeState(2); onTabSelected(2) },
+                            onOpenCake = onOpenCake,
+                            onSearch = onSearch,
+                            onLanguageToggle = onLanguageToggle
+                        )
+                        1 -> PromoContent(onOpenCake = onOpenCake, onAdded = showAddedSnackbar)
+                        2 -> MenuContent(onOpenCake = onOpenCake)
+                        3 -> CartScreen(onCheckoutClicked = onCheckout, onBrowse = { onTabSelected(2) })
+                        4 -> ProfileScreen(
+                            onEditProfile = onEditProfile,
+                            onFavorites = onFavorites,
+                            onMyOrders = onMyOrders,
+                            onSettings = onSettings,
+                            onLogout = onLogout
+                        )
+                    }
+                }
             }
         }
     }

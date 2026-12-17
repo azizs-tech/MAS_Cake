@@ -34,6 +34,8 @@ fun ProfileScreen(
 ) {
     val settings = AppStore.settings
     var infoDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showDelivery by remember { mutableStateOf(false) }
+    if (showDelivery) DeliveryTermsDialog { showDelivery = false }
     val name = settings.userName.ifBlank { tr("Guest", "Гость") }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
@@ -65,12 +67,6 @@ fun ProfileScreen(
         val favCount = AppStore.favorites.size
         ProfileMenuItem(Icons.Default.Refresh, tr("My orders", "Мои заказы"), onClick = onMyOrders)
         ProfileMenuItem(Icons.Default.FavoriteBorder, tr("Favorites", "Избранное") + if (favCount > 0) " ($favCount)" else "", onClick = onFavorites)
-        // Texts are prepared here because tr() can only be used while drawing, not inside a click handler.
-        val deliveryTitle = tr("Delivery terms", "Условия доставки")
-        val deliveryBody = tr(
-            "Courier delivery: ${formatRub(settings.deliveryFee)}\nFree delivery from ${formatRub(settings.freeDeliveryFrom)}\nPickup from the bakery is always free.",
-            "Доставка курьером: ${formatRub(settings.deliveryFee)}\nБесплатно от ${formatRub(settings.freeDeliveryFrom)}\nСамовывоз из кондитерской — всегда бесплатно."
-        )
         val contactsTitle = tr("Contacts", "Контакты")
         val contactsBody = tr(
             "Phone: ${settings.contactPhone}\nOpen every day ${settings.openTime}–${settings.closeTime}",
@@ -83,7 +79,7 @@ fun ProfileScreen(
             OperationError(businessState.error)
             TextButton(onClick = AppStore::refreshSettings) { Text(tr("Load store information", "Загрузить условия магазина")) }
         } else {
-            ProfileMenuItem(Icons.Default.DirectionsCar, deliveryTitle) { infoDialog = deliveryTitle to deliveryBody }
+            ProfileMenuItem(Icons.Default.DirectionsCar, tr("Delivery terms", "Условия доставки")) { showDelivery = true }
             ProfileMenuItem(Icons.Default.Call, contactsTitle) { infoDialog = contactsTitle to contactsBody }
         }
         ProfileMenuItem(Icons.Default.Settings, tr("Settings", "Настройки"), onClick = onSettings)
@@ -122,4 +118,23 @@ fun ProfileMenuItem(icon: ImageVector, title: String, onClick: () -> Unit) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Mas.colors.textMuted)
     }
     HorizontalDivider(color = Mas.colors.divider)
+}
+
+@Composable
+internal fun DeliveryTermsDialog(onClose: () -> Unit) {
+    val settings = AppStore.settings
+    val terms = if (settings.alwaysFreeDelivery) tr("Delivery is free on all orders.", "Бесплатная доставка на любой заказ.")
+    else tr(
+        "Courier delivery costs ${formatRub(settings.deliveryFee)}. It’s free on orders from ${formatRub(settings.freeDeliveryFrom)}.",
+        "Курьерская доставка стоит ${formatRub(settings.deliveryFee)}. При заказе от ${formatRub(settings.freeDeliveryFrom)} доставка бесплатная."
+    )
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(tr("Delivery terms", "Условия доставки")) },
+        text = {
+            Text(terms + "\n\n" + tr("Pickup from the bakery is free.", "Самовывоз из кондитерской бесплатный."))
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(tr("Got it", "Понятно")) } },
+        containerColor = Mas.colors.surface
+    )
 }

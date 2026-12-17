@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -155,6 +156,14 @@ fun MasCakeApp() {
         Navigator(Screen("splash"))
     }
 
+    // Retain browsing state while a product is open, but drop it when its route is popped.
+    val browsingState = rememberSaveableStateHolder()
+    LaunchedEffect(nav.stack.toList()) {
+        for (route in listOf("customer", "category", "search")) {
+            if (nav.stack.none { it.route == route }) browsingState.removeState(route)
+        }
+    }
+
     // Tabs are remembered here, so coming back from a cake page keeps you on the same tab.
     var customerTab by rememberSaveable { mutableIntStateOf(0) }
     var adminTab by rememberSaveable { mutableIntStateOf(0) }
@@ -273,20 +282,22 @@ fun MasCakeApp() {
                         )
 
                         // ---------------------------------------------------- customer
-                        "customer" -> CustomerMainScreen(
-                            selectedTab = customerTab,
-                            onTabSelected = { customerTab = it },
-                            onOpenCake = { nav.go("product", it) },
-                            onOpenCategory = { nav.go("category", it.name) },
-                            onSearch = { query, filter -> nav.go("search", query, filter) },
-                            onCheckout = { protectedRoute("checkout") },
-                            onLanguageToggle = toggleLanguage,
-                            onEditProfile = { protectedRoute("editProfile") },
-                            onFavorites = { nav.go("favorites") },
-                            onMyOrders = { protectedRoute("myOrders") },
-                            onSettings = { nav.go("settings") },
-                            onLogout = { if (AppStore.user == null) requestLogin("customer") else scope.launch { AppStore.logout(); nav.reset("splash") } }
-                        )
+                        "customer" -> browsingState.SaveableStateProvider(screen.route) {
+                            CustomerMainScreen(
+                                selectedTab = customerTab,
+                                onTabSelected = { customerTab = it },
+                                onOpenCake = { nav.go("product", it) },
+                                onOpenCategory = { nav.go("category", it.name) },
+                                onSearch = { query, filter -> nav.go("search", query, filter) },
+                                onCheckout = { protectedRoute("checkout") },
+                                onLanguageToggle = toggleLanguage,
+                                onEditProfile = { protectedRoute("editProfile") },
+                                onFavorites = { nav.go("favorites") },
+                                onMyOrders = { protectedRoute("myOrders") },
+                                onSettings = { nav.go("settings") },
+                                onLogout = { if (AppStore.user == null) requestLogin("customer") else scope.launch { AppStore.logout(); nav.reset("splash") } }
+                            )
+                        }
 
                         "product" -> ProductDetailScreen(
                             cakeId = screen.arg,
@@ -294,18 +305,22 @@ fun MasCakeApp() {
                             onGoToCart = { openCustomer(tab = 3) }
                         )
 
-                        "category" -> CategoryCakesScreen(
-                            category = runCatching { CakeCategory.valueOf(screen.arg) }.getOrDefault(CakeCategory.USUAL),
-                            onBackClicked = { nav.back() },
-                            onCakeSelected = { nav.go("product", it) }
-                        )
+                        "category" -> browsingState.SaveableStateProvider(screen.route) {
+                            CategoryCakesScreen(
+                                category = runCatching { CakeCategory.valueOf(screen.arg) }.getOrDefault(CakeCategory.USUAL),
+                                onBackClicked = { nav.back() },
+                                onCakeSelected = { nav.go("product", it) }
+                            )
+                        }
 
-                        "search" -> SearchResultsScreen(
-                            initialQuery = screen.arg,
-                            initialFilter = screen.arg2,
-                            onBackClicked = { nav.back() },
-                            onCakeSelected = { nav.go("product", it) }
-                        )
+                        "search" -> browsingState.SaveableStateProvider(screen.route) {
+                            SearchResultsScreen(
+                                initialQuery = screen.arg,
+                                initialFilter = screen.arg2,
+                                onBackClicked = { nav.back() },
+                                onCakeSelected = { nav.go("product", it) }
+                            )
+                        }
 
                         "checkout" -> CheckoutScreen(
                             onBackClicked = { nav.back() },

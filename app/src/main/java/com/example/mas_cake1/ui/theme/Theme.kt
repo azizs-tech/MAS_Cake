@@ -21,6 +21,7 @@ data class MasColors(
     val text: Color,
     val textMuted: Color,
     val accent: Color,
+    val offer: Color,
     val primary: Color,
     val onPrimary: Color,
     val divider: Color,
@@ -32,8 +33,9 @@ val LightMasColors = MasColors(
     background = CreamWhite,
     surface = Color.White,
     text = ChocolateBrown,
-    textMuted = ChocolateBrown.copy(alpha = 0.65f),
+    textMuted = ChocolateBrown.copy(alpha = 0.75f),
     accent = LightCaramel,
+    offer = Raspberry,
     primary = ChocolateBrown,
     onPrimary = CreamWhite,
     divider = Color(0xFFEDE3D6),
@@ -45,8 +47,9 @@ val DarkMasColors = MasColors(
     background = Espresso,
     surface = Mocha,
     text = MilkFoam,
-    textMuted = MilkFoam.copy(alpha = 0.6f),
+    textMuted = MilkFoam.copy(alpha = 0.72f),
     accent = LightCaramel,
+    offer = RoseMilk,
     primary = LightCaramel,
     onPrimary = Espresso,
     divider = Color(0xFF3A2C26),
@@ -81,6 +84,9 @@ private val LightScheme = lightColorScheme(
     onSurfaceVariant = ChocolateBrown.copy(alpha = 0.7f),
     outline = Color(0xFFCFC3B5),
     secondaryContainer = ChocolateBrown,
+    inverseSurface = ChocolateBrown,
+    inverseOnSurface = CreamWhite,
+    inversePrimary = RoseMilk,
     onSecondaryContainer = CreamWhite
 )
 
@@ -96,6 +102,9 @@ private val DarkScheme = darkColorScheme(
     onSurfaceVariant = MilkFoam.copy(alpha = 0.7f),
     outline = Color(0xFF5A463C),
     secondaryContainer = LightCaramel,
+    inverseSurface = MilkFoam,
+    inverseOnSurface = Espresso,
+    inversePrimary = Raspberry,
     onSecondaryContainer = Espresso
 )
 

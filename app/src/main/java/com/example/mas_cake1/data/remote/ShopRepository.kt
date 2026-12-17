@@ -34,6 +34,7 @@ class ShopRepository(private val api: ShopApi, context: Context) {
     suspend fun adminOrders() = allPages(api::adminOrders).map { it.toModel() }.distinctBy { it.id }
     suspend fun customers() = allPages(api::customers).map { it.toModel() }
     suspend fun analytics() = api.analytics().toModel()
+    suspend fun quote(request: CheckoutRequest) = CheckoutReview(request, api.quote(request))
     suspend fun checkout(key: String, request: CheckoutRequest) = api.checkout(key, request).toModel()
     suspend fun changeStatus(id: Long, status: OrderStatus) = api.changeStatus(id, StatusRequest(status.name)).toModel()
     suspend fun saveSettings(request: SettingsDto) = api.saveSettings(request)

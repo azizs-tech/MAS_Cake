@@ -16,8 +16,30 @@ class DisplayException(val error: UiError) : Exception(error.english)
 fun Throwable.toUiError(): UiError = when (this) {
     is DisplayException -> error
     is HttpException -> {
-        val message = runCatching { JSONObject(response()?.errorBody()?.string().orEmpty()).optString("message") }.getOrDefault("")
-        when (code()) {
+        val body = runCatching { JSONObject(response()?.errorBody()?.string().orEmpty()) }.getOrNull()
+        val message = body?.optString("message").orEmpty()
+        val reason = body?.optString("code")
+        val dateError = body?.optJSONArray("fieldErrors")?.let { fields ->
+            (0 until fields.length()).firstNotNullOfOrNull { index ->
+                fields.optJSONObject(index)?.takeIf { it.optString("field") == "dateTime" }?.optString("code")
+            }
+        }
+        val checkoutIssue = when (reason) {
+            "VALIDATION_ERROR" -> when (dateError) {
+                "INVALID_DATETIME" -> UiError("Select a date and time.", "Выберите дату и время получения.", dateError)
+                "DATETIME_NOT_FUTURE" -> UiError("Select a time in the future.", "Выберите дату и время в будущем.", dateError)
+                "OUTSIDE_BUSINESS_HOURS" -> UiError("Choose a time during opening hours (Moscow time).",
+                    "Выберите время в часы работы кондитерской по Москве.", dateError)
+                else -> null
+            }
+            "QUOTE_CHANGED" -> UiError("The order changed. Review the new total.", "Стоимость или состав заказа изменились. Проверьте сумму ещё раз.", reason)
+            "QUOTE_EXPIRED" -> UiError("The total expired. Calculate it again.", "Срок расчёта истёк. Рассчитайте сумму заново.", reason)
+            "QUOTE_MISMATCH", "QUOTE_REQUIRED", "QUOTE_NOT_FOUND" -> UiError("Review the order total again.", "Проверьте итоговую сумму ещё раз.", reason)
+            "OUT_OF_STOCK" -> UiError("Check item availability and quantities in the cart.", "Проверьте наличие и количество тортов в корзине.", reason)
+            "IDEMPOTENCY_CONFLICT" -> UiError("Check My orders before retrying.", "Проверьте «Мои заказы» перед повторной отправкой.", reason)
+            else -> null
+        }
+        checkoutIssue ?: when (code()) {
             401 -> if (message == "invalid email or password") UiError("Incorrect email or password.", "Неверный email или пароль.")
                 else UiError("Please sign in again.", "Войдите в аккаунт повторно.")
             403 -> UiError("Your account cannot perform this action.", "Для этого действия недостаточно прав.")

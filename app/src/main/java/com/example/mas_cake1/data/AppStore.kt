@@ -12,7 +12,6 @@ import org.json.JSONObject
 import retrofit2.HttpException
 import java.util.Calendar
 import java.util.UUID
-import kotlin.math.roundToLong
 
 /** Server-owned business data; only UI preferences, cart, favorites and recents are local. */
 object AppStore {
@@ -346,18 +345,52 @@ object AppStore {
     }
     fun canCheckoutCart() = cart.isNotEmpty() && cart.all(::cartItemAvailable)
     fun cartSubtotal() = cart.sumOf { linePrice(it) }
-    fun cartDiscount(): Long = if (!settings.promoEnabled) 0 else
-        (cart.filter { cake(it.cakeId)?.onPromo == true }.sumOf { linePrice(it) } * settings.discountPercent / 100.0).roundToLong()
+    fun cartDiscount(): Long = settings.promoDiscount(
+        cart.filter { cake(it.cakeId)?.onPromo == true }.sumOf { linePrice(it) }
+    )
     fun deliveryFeeFor(subtotal: Long, isDelivery: Boolean): Long = if (!isDelivery || subtotal == 0L || subtotal >= settings.freeDeliveryFrom) 0 else settings.deliveryFee
     val cartCount get() = cart.sumOf { it.quantity }
 
-    suspend fun placeOrder(input: CheckoutRequest): Order? {
+    fun clearCheckoutError() {
+        if (!checkoutState.loading) checkoutState = LoadState()
+    }
+
+    /** A quote never submits an order or writes the retry journal. */
+    suspend fun reviewOrder(input: CheckoutRequest): CheckoutReview? {
+        if (checkoutLocked || !sessionVerified || user?.role != "CUSTOMER" || !canCheckoutCart()) return null
+        val started = generation
+        checkoutState = LoadState(loading = true)
+        return try {
+            val review = shop.quote(input)
+            if (started != generation || sessions.session.value == null) return null
+            checkoutState = LoadState()
+            review
+        } catch (cancelled: CancellationException) {
+            if (started == generation) checkoutState = LoadState()
+            throw cancelled
+        } catch (error: Exception) {
+            if (started == generation) checkoutState = LoadState(error = error.toUiError())
+            null
+        }
+    }
+
+    suspend fun placeOrder(draft: CheckoutRequest, review: CheckoutReview?): Order? {
         if (checkoutState.loading) return null
         val owner = user?.id ?: return null
         val started = generation
         val previous = pendingCheckout
-        if (previous?.uncertain == true && previous.request != input) {
-            checkoutState = LoadState(error = UiError("Resolve the previous submission first.", "Сначала проверьте результат предыдущей отправки.")); return null
+        val input = if (previous?.uncertain == true) {
+            // A retry must reuse the exact original payload, even after the quote expires.
+            if (previous.request != draft) {
+                checkoutState = LoadState(error = UiError("Resolve the previous submission first.", "Сначала проверьте результат предыдущей отправки."))
+                return null
+            }
+            previous.request
+        } else {
+            review?.confirm(draft) ?: run {
+                checkoutState = LoadState(error = UiError("Review the current total again.", "Расчёт устарел. Проверьте сумму ещё раз."))
+                return null
+            }
         }
         if (previous?.uncertain != true && !canCheckoutCart()) {
             checkoutState = LoadState(error = UiError("Check availability and remove unavailable items before checkout.",
@@ -406,7 +439,7 @@ object AppStore {
                 }
                 if (started == generation) {
                     checkoutState = LoadState(error = issue)
-                    if (error is HttpException && error.code() == 409) refreshCatalog()
+                    if (issue.reason == "OUT_OF_STOCK") refreshCatalog()
                 }
             }
             null

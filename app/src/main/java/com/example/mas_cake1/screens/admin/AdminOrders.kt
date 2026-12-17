@@ -25,10 +25,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mas_cake1.data.CheckoutTime
 import com.example.mas_cake1.data.AppStore
 import com.example.mas_cake1.data.Order
 import com.example.mas_cake1.data.OrderStatus
-import com.example.mas_cake1.data.formatKg
 import com.example.mas_cake1.data.formatRub
 import com.example.mas_cake1.ui.components.*
 import com.example.mas_cake1.ui.theme.Butter
@@ -242,7 +242,7 @@ fun AdminOrderDetailScreen(orderId: Long, onBack: () -> Unit) {
                         if (order.isDelivery) Icons.Default.LocationOn else Icons.Default.Storefront,
                         if (order.isDelivery) order.address else tr("Pickup from bakery", "Самовывоз")
                     )
-                    if (order.dateTime.isNotBlank()) InfoRow(Icons.Default.Schedule, order.dateTime)
+                    if (order.dateTime.isNotBlank()) InfoRow(Icons.Default.Schedule, CheckoutTime.display(order.dateTime))
                 }
             }
 
@@ -269,7 +269,7 @@ fun AdminOrderDetailScreen(orderId: Long, onBack: () -> Unit) {
                             Column(Modifier.weight(1f)) {
                                 Text(item.title(en), color = Mas.colors.text, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    (if (cake?.isPerPiece == true) tr("piece", "шт") else formatKg(item.weightKg, en)) + " × ${item.quantity}",
+                                    item.quantityLabel(en),
                                     color = Mas.colors.textMuted, fontSize = 13.sp
                                 )
                             }

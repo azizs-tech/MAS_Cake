@@ -8,9 +8,11 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.mas_cake1.data.AppSettings
 import com.example.mas_cake1.data.AppStore
 import com.example.mas_cake1.data.Cake
 import com.example.mas_cake1.data.CakeCategory
@@ -26,10 +28,10 @@ import com.example.mas_cake1.ui.theme.tr
 
 enum class SortOrder { DEFAULT, PRICE_LOW_HIGH, PRICE_HIGH_LOW }
 
-fun sortCakes(list: List<Cake>, order: SortOrder): List<Cake> = when (order) {
+fun sortCakes(list: List<Cake>, order: SortOrder, settings: AppSettings = AppStore.settings): List<Cake> = when (order) {
     SortOrder.DEFAULT -> list
-    SortOrder.PRICE_LOW_HIGH -> list.sortedBy { it.pricePerKg }
-    SortOrder.PRICE_HIGH_LOW -> list.sortedByDescending { it.pricePerKg }
+    SortOrder.PRICE_LOW_HIGH -> list.sortedBy { it.salePrice(settings) }
+    SortOrder.PRICE_HIGH_LOW -> list.sortedByDescending { it.salePrice(settings) }
 }
 
 /** Sort button with a small dropdown (feature 15). */
@@ -66,7 +68,7 @@ fun CategoryCakesScreen(
     onRefresh: () -> Unit = AppStore::refreshCatalog
 ) {
     val en = LocalEnglish.current
-    var sort by remember { mutableStateOf(SortOrder.DEFAULT) }
+    var sort by rememberSaveable { mutableStateOf(SortOrder.DEFAULT) }
 
     val categoryCakes = sortCakes(cakes.filter { it.category == category }, sort)
 

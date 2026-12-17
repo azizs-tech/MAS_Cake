@@ -16,3 +16,6 @@ val Butter = Color(0xFFF2C14E)
 val Espresso = Color(0xFF17110F)
 val Mocha = Color(0xFF261C18)
 val MilkFoam = Color(0xFFF3E7D9)
+
+val Raspberry = Color(0xFF89263F)
+val RoseMilk = Color(0xFFFFB4C4)
