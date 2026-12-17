@@ -93,6 +93,7 @@ fun ProfileScreen(
             Spacer(Modifier.width(16.dp))
             Text(if (AppStore.user == null) tr("Sign in / Create account", "Войти / Создать аккаунт") else tr("Log out", "Выйти из профиля"), color = Mas.colors.text, fontSize = 16.sp)
         }
+        DataNotice()
     }
 
     infoDialog?.let { (title, body) ->

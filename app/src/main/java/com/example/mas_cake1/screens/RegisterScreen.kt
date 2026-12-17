@@ -38,9 +38,9 @@ fun RegisterScreen(
     var password by remember { mutableStateOf("") }
     var showErrors by remember { mutableStateOf(false) }
 
-    val nameError = name.isBlank()
+    val nameError = name.isBlank() || name.trim().toByteArray().size > 500
     val phoneError = !com.example.mas_cake1.data.validPhone(phone)
-    val emailError = !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+    val emailError = email.trim().toByteArray().size > 254 || !Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
     val passwordError = !com.example.mas_cake1.data.validPassword(password)
 
     Scaffold(
@@ -78,7 +78,7 @@ fun RegisterScreen(
             Field(password, { password = it }, tr("Password", "Пароль"), showErrors && passwordError,
                 if (password.toByteArray(Charsets.UTF_8).size > 72) tr("Password is too long", "Пароль слишком длинный") else tr("At least 8 characters", "Минимум 8 символов"), KeyboardType.Password, isPassword = true)
 
-            Spacer(Modifier.height(16.dp))
+            DataNotice()
 
             state.error?.let { Text(it.text(LocalEnglish.current), color = MaterialTheme.colorScheme.error) }
             PrimaryButton(if (state.loading) tr("Registering…", "Регистрация…") else tr("Sign Up", "Зарегистрироваться"), enabled = !state.loading, onClick = {

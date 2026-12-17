@@ -7,6 +7,9 @@ import androidx.compose.runtime.*
 import com.example.mas_cake1.BuildConfig
 import com.example.mas_cake1.data.remote.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
 import retrofit2.HttpException
@@ -20,6 +23,8 @@ object AppStore {
     private lateinit var auth: AuthRepository
     private lateinit var shop: ShopRepository
     private lateinit var journal: CheckoutJournal
+    private lateinit var cakeJournal: CakeCreationJournal
+    var pendingCake by mutableStateOf<PendingCakeCreation?>(null); private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var initialized = false
     private var generation = 0
@@ -49,6 +54,7 @@ object AppStore {
     var profileState by mutableStateOf(LoadState()); private set
     var authState by mutableStateOf(LoadState()); private set
     var adminCakesState by mutableStateOf(LoadState()); private set
+    var adminDetailState by mutableStateOf(LoadState()); private set
     var ordersState by mutableStateOf(LoadState()); private set
     var myOrdersState by mutableStateOf(LoadState()); private set
     var myOrderState by mutableStateOf(LoadState()); private set
@@ -67,7 +73,7 @@ object AppStore {
         prefs = context.getSharedPreferences("mas_cake_store", Context.MODE_PRIVATE)
         cartRevision = prefs.getLong("cart_revision", 0L)
         val legacy = runCatching { JSONObject(prefs.getString("settings", "{}").orEmpty()) }.getOrDefault(JSONObject())
-        settings = AppSettings(isEnglish = prefs.getBoolean("isEnglish", legacy.optBoolean("isEnglish", true)),
+        settings = AppSettings(isEnglish = prefs.getBoolean("isEnglish", legacy.optBoolean("isEnglish", java.util.Locale.getDefault().language != "ru")),
             darkMode = prefs.getBoolean("darkMode", legacy.optBoolean("darkMode", false)))
         val legacyKeys = runCatching { JSONObject(prefs.getString("legacy_cake_keys", "{}").orEmpty()) }.getOrDefault(JSONObject())
         val legacyCakes = runCatching { JSONArray(prefs.getString("cakes", "[]")) }.getOrDefault(JSONArray())
@@ -88,6 +94,7 @@ object AppStore {
         auth = AuthRepository(client.retrofit.create(AuthApi::class.java), sessions)
         shop = ShopRepository(client.retrofit.create(ShopApi::class.java), context.applicationContext)
         journal = CheckoutJournal(context.applicationContext)
+        cakeJournal = CakeCreationJournal(context.noBackupFilesDir, BuildConfig.BASE_URL)
         val initialSession = sessions.session.value
         initialSession?.let { installUser(it.user, verified = false) }
         scope.launch {
@@ -104,6 +111,17 @@ object AppStore {
                 observedSession = session
             }
         }
+        scope.launch {
+            // exp only schedules a server check. The client never grants a role from a decoded JWT.
+            sessions.session.map { it?.accessToken }.distinctUntilChanged().collectLatest { token ->
+                val expiry = token?.let(::sessionExpiryMillis) ?: return@collectLatest
+                val remaining = expiry - System.currentTimeMillis()
+                if (remaining > 0) {
+                    delay(remaining + 1000)
+                    if (sessions.session.value?.accessToken == token) refreshProfile()
+                }
+            }
+        }
         refreshCatalog(); refreshSettings()
         if (user != null) refreshProfile()
     }
@@ -112,6 +130,9 @@ object AppStore {
         if (user?.id != value.id) {
             clearPrivateData()
             pendingCheckout = journal.read(value.id)
+            if (value.role == "ADMIN") {
+                pendingCake = runCatching { cakeJournal.read(value.id) }.getOrNull()
+            }
         }
         user = value
         sessionVerified = verified
@@ -122,9 +143,9 @@ object AppStore {
         generation++
         detailRevision++; detailOrderId = null; myOrderDetail = null
         orders.clear(); myOrders.clear(); adminCakes.clear(); serverCustomers.clear(); analytics = null
-        ordersState = LoadState(); myOrdersState = LoadState(); myOrderState = LoadState(); adminCakesState = LoadState()
+        adminDetailState = LoadState(); ordersState = LoadState(); myOrdersState = LoadState(); myOrderState = LoadState(); adminCakesState = LoadState()
         customersState = LoadState(); analyticsState = LoadState(); profileState = LoadState()
-        checkoutState = LoadState(); pendingCheckout = null; operationError = null
+        checkoutState = LoadState(); pendingCheckout = null; pendingCake = null; operationError = null
     }
 
     private fun clearUser(expired: Boolean) {
@@ -155,7 +176,10 @@ object AppStore {
         } catch (error: Exception) { authState = LoadState(error = error.toUiError()); false }
     }
 
-    suspend fun logout() { auth.logout(); clearUser(expired = false) }
+    suspend fun logout() {
+        clearUser(expired = false)
+        withContext(NonCancellable) { auth.logout() }
+    }
 
     /** Business settings and profile are never updated by this local preference function. */
     fun updateSettings(change: (AppSettings) -> AppSettings) {
@@ -229,6 +253,10 @@ object AppStore {
         }
     }
     fun refreshAdminCakes() = load(adminCakesState, { adminCakesState = it }, protected = true, admin = true, read = { shop.adminCakes() }) { adminCakes.replaceWith(it) }
+    fun refreshAdminOrder(id: Long) = load(adminDetailState, { adminDetailState = it },
+        protected = true, admin = true, read = { shop.adminOrder(id) }) { detail ->
+        orders.upsert(detail) { it.id }
+    }
     fun refreshOrders() = load(ordersState, { ordersState = it }, protected = true, admin = true, read = { shop.adminOrders() }) { orders.replaceWith(it) }
     fun refreshCustomers() = load(customersState, { customersState = it }, protected = true, admin = true, read = { shop.customers() }) { serverCustomers.replaceWith(it) }
     fun refreshAnalytics() = load(analyticsState, { analyticsState = it }, protected = true, admin = true, read = { shop.analytics() }) { analytics = it }
@@ -271,11 +299,52 @@ object AppStore {
         return mutate("cake:${value.id}", admin = true, action = {
             val uploaded = if (image == null) value else value.copy(imageUrl = shop.uploadImage(image), imageKey = "")
             if (started != generation || !isAdmin) throw CancellationException("Session changed")
-            shop.saveCake(uploaded)
+            if (uploaded.id.isNotBlank()) shop.updateCake(uploaded)
+            else {
+                val owner = requireNotNull(user).id
+                val attempt = PendingCakeCreation(owner, BuildConfig.BASE_URL, UUID.randomUUID().toString(),
+                    com.google.gson.Gson().toJson(uploaded.toRequest()))
+                withContext(NonCancellable) {
+                    val saved = withContext(Dispatchers.IO) {
+                        cakeJournal.read(owner) ?: attempt.also(cakeJournal::write)
+                    }
+                    check(started == generation)
+                    pendingCake = saved
+                    check(saved == attempt)
+                }
+                submitCake(attempt)
+            }
         }) {
             adminCakes.upsert(it) { it.id }; refreshCatalog(); refreshAnalytics()
         }
     }
+    private suspend fun submitCake(attempt: PendingCakeCreation): Cake {
+        check(isAdmin && user?.id == attempt.userId && pendingCake == attempt)
+        try {
+            val result = shop.createCake(attempt)
+            finishCakeSubmission(attempt)
+            return result
+        } catch (error: HttpException) {
+            // Authentication failure or an uncertain result must retain the original UUID and photo URL.
+            if (error.code() in setOf(400, 409, 413, 422)) {
+                finishCakeSubmission(attempt)
+            }
+            throw error
+        }
+    }
+
+    private suspend fun finishCakeSubmission(attempt: PendingCakeCreation) = withContext(NonCancellable) {
+        withContext(Dispatchers.IO) { cakeJournal.clear(attempt.userId) }
+        if (pendingCake == attempt) pendingCake = null
+    }
+
+    suspend fun retryCakeCreation() = mutate("cake:", admin = true, action = {
+        submitCake(requireNotNull(pendingCake))
+    }) {
+        // A replay returns the creation snapshot. Fetch the current version, including any later edits.
+        refreshAdminCakes(); refreshCatalog(); refreshAnalytics()
+    }
+
     suspend fun deleteCake(id: String) = mutate("cake:$id", admin = true, action = { shop.deleteCake(id) }) {
         adminCakes.removeAll { it.id == id }; refreshCatalog(); refreshAnalytics()
     }
@@ -294,7 +363,7 @@ object AppStore {
     }
     fun customers(): List<Customer> = serverCustomers
     fun todayRevenue() = analytics?.todayRevenue ?: 0L
-    fun countByStatus(status: OrderStatus) = analytics?.ordersByStatus?.get(status) ?: 0
+    fun countByStatus(status: OrderStatus) = analytics?.ordersByStatus?.get(status) ?: 0L
     fun bestSellers() = analytics?.bestSellers.orEmpty().map { it.cakeId to it.quantity }
     fun revenueLast7Days() = analytics?.revenueDays.orEmpty()
 
@@ -343,7 +412,7 @@ object AppStore {
         val requested = cart.filter { it.cakeId == item.cakeId }.sumOf { it.quantity.toLong() }
         return product.canOrder && requested <= product.stock
     }
-    fun canCheckoutCart() = cart.isNotEmpty() && cart.all(::cartItemAvailable)
+    fun canCheckoutCart() = cart.size in 1..100 && cart.all(::cartItemAvailable)
     fun cartSubtotal() = cart.sumOf { linePrice(it) }
     fun cartDiscount(): Long = settings.promoDiscount(
         cart.filter { cake(it.cakeId)?.onPromo == true }.sumOf { linePrice(it) }
@@ -369,7 +438,11 @@ object AppStore {
             if (started == generation) checkoutState = LoadState()
             throw cancelled
         } catch (error: Exception) {
-            if (started == generation) checkoutState = LoadState(error = error.toUiError())
+            if (started == generation) {
+                val issue = error.toUiError()
+                checkoutState = LoadState(error = issue)
+                if (issue.reason == "OUT_OF_STOCK") refreshCatalog()
+            }
             null
         }
     }

@@ -10,6 +10,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
+import okhttp3.RequestBody.Companion.toRequestBody
 
 class ShopRepository(private val api: ShopApi, context: Context) {
     private val resolver = context.applicationContext.contentResolver
@@ -31,6 +32,7 @@ class ShopRepository(private val api: ShopApi, context: Context) {
     suspend fun myOrders() = allPages(api::myOrders).map { it.toModel() }.distinctBy { it.id }
     suspend fun myOrder(id: Long) = api.myOrder(id).toModel()
     suspend fun adminCakes() = allPages(api::adminCakes).map { it.toModel() }.distinctBy { it.id }
+    suspend fun adminOrder(id: Long) = api.adminOrder(id).toModel().also { require(it.id == id) }
     suspend fun adminOrders() = allPages(api::adminOrders).map { it.toModel() }.distinctBy { it.id }
     suspend fun customers() = allPages(api::customers).map { it.toModel() }
     suspend fun analytics() = api.analytics().toModel()
@@ -40,7 +42,11 @@ class ShopRepository(private val api: ShopApi, context: Context) {
     suspend fun saveSettings(request: SettingsDto) = api.saveSettings(request)
     suspend fun deleteCake(id: String) = api.deleteCake(id)
     suspend fun patchCake(id: String, request: CakePatchRequest) = api.patchCake(id, request).toModel()
-    suspend fun saveCake(cake: Cake) = (if (cake.id.isBlank()) api.createCake(cake.toRequest()) else api.updateCake(cake.id, cake.toRequest())).toModel()
+    suspend fun updateCake(cake: Cake) = api.updateCake(cake.id, cake.toRequest()).toModel()
+
+    suspend fun createCake(attempt: PendingCakeCreation) = api.createCake(
+        attempt.key, attempt.body.toRequestBody("application/json; charset=utf-8".toMediaType())
+    ).toModel()
 
     suspend fun uploadImage(uri: Uri): String = withContext(Dispatchers.IO) {
         val mime = resolver.getType(uri)

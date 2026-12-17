@@ -116,7 +116,7 @@ data class CustomerDto(
     @SerializedName("id") val id: String,
     @SerializedName("name") val name: String,
     @SerializedName("phone") val phone: String,
-    @SerializedName("ordersCount") val ordersCount: Int,
+    @SerializedName("ordersCount") val ordersCount: Long,
     @SerializedName("totalSpent") val totalSpent: Long
 )
 
@@ -125,16 +125,17 @@ data class BestSellerDto(
     @SerializedName("cakeId") val cakeId: String,
     @SerializedName("nameEn") val nameEn: String,
     @SerializedName("nameRu") val nameRu: String,
-    @SerializedName("quantity") val quantity: Int
+    @SerializedName("quantity") val quantity: Long
 )
 
 data class AnalyticsDto(
     @SerializedName("todayRevenue") val todayRevenue: Long,
     @SerializedName("weekRevenue") val weekRevenue: Long,
-    @SerializedName("ordersByStatus") val ordersByStatus: Map<String, Int>,
+    @SerializedName("ordersByStatus") val ordersByStatus: Map<String, Long>,
     @SerializedName("revenueLast7Days") val revenueLast7Days: List<RevenueDayDto>,
     @SerializedName("bestSellers") val bestSellers: List<BestSellerDto>,
-    @SerializedName("customersCount") val customersCount: Int
+    @SerializedName("customersCount") val customersCount: Long,
+    @SerializedName("lowStockCount") val lowStockCount: Long
 )
 
 fun CakeDto.toModel(): Cake {
@@ -184,5 +185,5 @@ fun AnalyticsDto.toModel(): Analytics {
     val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).apply { isLenient = false }
     return Analytics(todayRevenue, weekRevenue, ordersByStatus.mapKeys { OrderStatus.valueOf(it.key) },
         revenueLast7Days.map { require(it.date.length == 10); requireNotNull(dateFormat.parse(it.date)).time to it.revenue },
-        bestSellers.map { BestSeller(it.cakeId, it.nameEn, it.nameRu, it.quantity) }, customersCount)
+        bestSellers.map { BestSeller(it.cakeId, it.nameEn, it.nameRu, it.quantity) }, customersCount, lowStockCount)
 }

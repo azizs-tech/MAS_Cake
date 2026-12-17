@@ -23,7 +23,7 @@ interface ShopApi {
     @GET("api/v1/shop/admin/cakes")
     suspend fun adminCakes(@Query("limit") limit: Int, @Query("offset") offset: Int): List<CakeDto>
     @POST("api/v1/shop/admin/cakes")
-    suspend fun createCake(@Body request: CakeRequest): CakeDto
+    suspend fun createCake(@Header("Idempotency-Key") key: String, @Body request: okhttp3.RequestBody): CakeDto
     @PUT("api/v1/shop/admin/cakes/{id}")
     suspend fun updateCake(@Path("id") id: String, @Body request: CakeRequest): CakeDto
     @PATCH("api/v1/shop/admin/cakes/{id}")

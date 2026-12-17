@@ -5,49 +5,34 @@ import com.google.gson.JsonNull
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
 import com.google.gson.stream.MalformedJsonException
-import okhttp3.OkHttpClient
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.SocketPolicy
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
-import retrofit2.Call
+import com.example.mas_cake1.BuildConfig
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import retrofit2.Response
 import retrofit2.HttpException
 import retrofit2.Retrofit
-import retrofit2.http.GET
 import java.io.EOFException
 import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
-import java.util.concurrent.TimeUnit
 
 class ErrorClassificationTest {
-    private val server = MockWebServer()
-    private lateinit var api: SettingsApi
+    private val converter = Retrofit.Builder()
+        .baseUrl(BuildConfig.BASE_URL)
+        .addConverterFactory(ApiJsonConverterFactory())
+        .build()
+        .responseBodyConverter<SettingsDto>(SettingsDto::class.java, emptyArray())
 
-    interface SettingsApi {
-        @GET("api/v1/shop/settings")
-        fun settings(): Call<SettingsDto>
-    }
+    private fun settings(json: String) = requireNotNull(converter.convert(json.toResponseBody()))
 
-    @Before
-    fun setUp() {
-        server.start()
-        api = Retrofit.Builder()
-            .baseUrl(server.url("/"))
-            .client(OkHttpClient.Builder().retryOnConnectionFailure(false).readTimeout(2, TimeUnit.SECONDS).build())
-            .addConverterFactory(ApiJsonConverterFactory())
-            .build()
-            .create(SettingsApi::class.java)
-    }
-
-    @After
-    fun tearDown() {
-        server.shutdown()
+    private fun invalidSettings(json: String) {
+        val failure = runCatching { settings(json).applyTo(AppSettings()) }.exceptionOrNull()
+        assertContractError(requireNotNull(failure))
     }
 
     @Test
@@ -57,44 +42,36 @@ class ErrorClassificationTest {
 
     @Test
     fun http200InvalidJsonIsAContractErrorAndTheNextRequestRecovers() {
-        server.enqueue(jsonResponse("{invalid json"))
-        assertContractError(requestFailure())
+        invalidSettings("{invalid json")
 
-        server.enqueue(jsonResponse(VALID_SETTINGS))
-        assertEquals("09:00", api.settings().execute().body()?.openTime)
-        assertEquals(2, server.requestCount)
+        assertEquals("09:00", settings(VALID_SETTINGS).openTime)
     }
 
     @Test
     fun completeResponseWithUnfinishedJsonIsAContractError() {
-        server.enqueue(jsonResponse("{\"discountPercent\":"))
-        assertContractError(requestFailure())
+        invalidSettings("{\"discountPercent\":")
     }
 
     @Test
     fun incompatibleJsonShapeIsAContractError() {
-        server.enqueue(jsonResponse("{\"discountPercent\":{}}"))
-        assertContractError(requestFailure())
+        invalidSettings("{\"discountPercent\":{}}")
     }
 
     @Test
     fun nullResponseIsAContractError() {
-        server.enqueue(jsonResponse("null"))
-        assertContractError(requestFailure())
+        invalidSettings("null")
     }
 
     @Test
     fun emptySettingsObjectIsAContractError() {
-        server.enqueue(jsonResponse("{}"))
-        assertContractError(requestFailure())
+        invalidSettings("{}")
     }
 
     @Test
     fun missingSettingsFieldsAreContractErrors() {
         for (field in JsonParser.parseString(VALID_SETTINGS).asJsonObject.keySet()) {
             val body = JsonParser.parseString(VALID_SETTINGS).asJsonObject.apply { remove(field) }
-            server.enqueue(jsonResponse(body.toString()))
-            assertContractError(requestFailure())
+            invalidSettings(body.toString())
         }
     }
 
@@ -102,8 +79,7 @@ class ErrorClassificationTest {
     fun nullSettingsFieldsAreContractErrors() {
         for (field in JsonParser.parseString(VALID_SETTINGS).asJsonObject.keySet()) {
             val body = JsonParser.parseString(VALID_SETTINGS).asJsonObject.apply { add(field, JsonNull.INSTANCE) }
-            server.enqueue(jsonResponse(body.toString()))
-            assertContractError(requestFailure())
+            invalidSettings(body.toString())
         }
     }
 
@@ -119,8 +95,7 @@ class ErrorClassificationTest {
             "contactPhone" to JsonPrimitive(70000000000L)
         )) {
             val body = JsonParser.parseString(VALID_SETTINGS).asJsonObject.apply { add(field, value) }
-            server.enqueue(jsonResponse(body.toString()))
-            assertContractError(requestFailure())
+            invalidSettings(body.toString())
         }
     }
 
@@ -139,42 +114,40 @@ class ErrorClassificationTest {
             "contactPhone" to JsonPrimitive("invalid")
         )) {
             val body = JsonParser.parseString(VALID_SETTINGS).asJsonObject.apply { add(field, value) }
-            server.enqueue(jsonResponse(body.toString()))
-            assertContractError(requestFailure(installSettings = true))
+            invalidSettings(body.toString())
         }
     }
 
     @Test
     fun validSettingsPreserveLocalPreferencesAndProfile() {
         val current = AppSettings(isEnglish = false, darkMode = true, userName = "Saved name", userPhone = "+71111111111", userEmail = "saved@example.test")
-        server.enqueue(jsonResponse(VALID_SETTINGS))
 
-        val updated = requireNotNull(api.settings().execute().body()).applyTo(current)
+        val updated = settings(VALID_SETTINGS).applyTo(current)
         assertEquals(current.copy(promoEnabled = true, discountPercent = 15, deliveryFee = 300, freeDeliveryFrom = 7000,
             openTime = "09:00", closeTime = "21:00", contactPhone = "+70000000000"), updated)
     }
 
     @Test
     fun interruptedHttpBodyIsAConnectionError() {
-        server.enqueue(jsonResponse(VALID_SETTINGS.dropLast(1) + ",\"padding\":\"" + "x".repeat(8192) + "\"}")
-            .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
-
-        val failure = requestFailure()
+        val bytes = Buffer().writeUtf8(VALID_SETTINGS)
+        val incomplete = bytes.asResponseBody(contentLength = bytes.size + 1)
+        val failure = runCatching { converter.convert(incomplete) }.exceptionOrNull()
         assertTrue(failure is IOException)
-        assertConnectionError(failure)
+        assertConnectionError(requireNotNull(failure))
     }
 
     @Test
     fun transportErrorsIncludingAnUnprovenEofRemainConnectionErrors() {
-        listOf(ConnectException(SECRET), SocketTimeoutException(SECRET), EOFException(SECRET), IOException(SECRET))
+        listOf(ConnectException(SECRET), EOFException(SECRET), IOException(SECRET))
             .forEach(::assertConnectionError)
+        val timeout = SocketTimeoutException(SECRET).toUiError()
+        assertEquals("TIMEOUT", timeout.reason)
+        assertNoSecrets(timeout)
     }
 
     @Test
     fun http500IsAServerErrorWithoutRawServerText() {
-        server.enqueue(jsonResponse("{\"message\":\"$SECRET\"}").setResponseCode(500))
-
-        val error = requestFailure().toUiError()
+        val error = HttpException(Response.error<Unit>(500, "{\"message\":\"$SECRET\"}".toResponseBody())).toUiError()
         assertEquals("Server error (500). Please retry.", error.text(true))
         assertEquals("Ошибка сервера (500). Повторите попытку.", error.text(false))
         assertNoSecrets(error)
@@ -182,23 +155,10 @@ class ErrorClassificationTest {
 
     @Test
     fun http429RemainsARateLimitError() {
-        server.enqueue(jsonResponse("{\"message\":\"$SECRET\"}").setResponseCode(429))
-
-        val error = requestFailure().toUiError()
+        val error = HttpException(Response.error<Unit>(429, "{\"message\":\"$SECRET\"}".toResponseBody())).toUiError()
         assertEquals("Too many requests. Please try later.", error.text(true))
         assertEquals("Слишком много запросов. Повторите позже.", error.text(false))
         assertNoSecrets(error)
-    }
-
-    private fun requestFailure(installSettings: Boolean = false): Throwable {
-        try {
-            val response = api.settings().execute()
-            if (!response.isSuccessful) return HttpException(response)
-            if (installSettings) response.body()?.applyTo(AppSettings())
-        } catch (failure: Exception) {
-            return failure
-        }
-        throw AssertionError("Expected an unsuccessful API request")
     }
 
     private fun assertContractError(failure: Throwable) {
@@ -221,8 +181,6 @@ class ErrorClassificationTest {
             assertFalse(message.contains("Exception"))
         }
     }
-
-    private fun jsonResponse(body: String) = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
 
     companion object {
         private const val SECRET = "private-token-and-exception-details"

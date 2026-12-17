@@ -3,13 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val apiBaseUrl = providers.gradleProperty("MASCAKE_BASE_URL")
-    .orElse(providers.environmentVariable("MASCAKE_BASE_URL"))
-fun quotedUrl(value: String): String {
-    require(value.startsWith("http://") || value.startsWith("https://")) { "MASCAKE_BASE_URL must be an HTTP(S) URL" }
-    return "\"" + value.trimEnd('/').replace("\\", "\\\\").replace("\"", "\\\"") + "/\""
-}
-
 android {
     namespace = "com.example.mas_cake1"
     compileSdk {
@@ -20,22 +13,19 @@ android {
         applicationId = "com.example.mas_cake1"
         minSdk = 24
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
+        buildConfigField("String", "BASE_URL", "\"https://2.26.125.3/\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
-        debug {
-            buildConfigField("String", "BASE_URL", quotedUrl(apiBaseUrl.getOrElse("http://10.0.2.2:8080/")))
-        }
         release {
-            buildConfigField("String", "BASE_URL", quotedUrl(apiBaseUrl.getOrElse("https://localhost/")))
-            optimization {
-                enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
-            }
+            isDebuggable = false
+            // Scoped R8 repackaged Kotlin sequence subclasses away from a package-private parent.
+            // Re-enable only after a cold-start check of the optimized APK.
+            optimization { enable = false }
         }
     }
     compileOptions {
@@ -72,7 +62,6 @@ dependencies {
     implementation(libs.lottie.compose)
 
     testImplementation(libs.junit)
-    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
     testImplementation("org.json:json:20240303")
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

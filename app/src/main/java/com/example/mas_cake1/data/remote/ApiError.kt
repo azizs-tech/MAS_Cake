@@ -35,6 +35,8 @@ fun Throwable.toUiError(): UiError = when (this) {
             "QUOTE_CHANGED" -> UiError("The order changed. Review the new total.", "Стоимость или состав заказа изменились. Проверьте сумму ещё раз.", reason)
             "QUOTE_EXPIRED" -> UiError("The total expired. Calculate it again.", "Срок расчёта истёк. Рассчитайте сумму заново.", reason)
             "QUOTE_MISMATCH", "QUOTE_REQUIRED", "QUOTE_NOT_FOUND" -> UiError("Review the order total again.", "Проверьте итоговую сумму ещё раз.", reason)
+            "INVALID_STATUS_TRANSITION" -> UiError("Order status has changed. Check the updated order.",
+                "Статус изменился. Проверьте обновлённый заказ.", reason)
             "OUT_OF_STOCK" -> UiError("Check item availability and quantities in the cart.", "Проверьте наличие и количество тортов в корзине.", reason)
             "IDEMPOTENCY_CONFLICT" -> UiError("Check My orders before retrying.", "Проверьте «Мои заказы» перед повторной отправкой.", reason)
             else -> null
@@ -45,7 +47,7 @@ fun Throwable.toUiError(): UiError = when (this) {
             403 -> UiError("Your account cannot perform this action.", "Для этого действия недостаточно прав.")
             404 -> UiError("The server resource was not found. Refresh and retry.", "Данные или функция не найдены на сервере. Обновите и повторите.")
             409 -> when {
-                message.contains("email") -> UiError("This email is already registered.", "Этот email уже зарегистрирован.")
+                reason == "EMAIL_ALREADY_EXISTS" || message.contains("email") -> UiError("This email is already registered.", "Этот email уже зарегистрирован.")
                 message.contains("insufficient stock") -> UiError("A cake is unavailable or there is not enough stock. Check your cart.", "Торт недоступен или недостаточно остатка. Проверьте корзину.", "OUT_OF_STOCK")
                 message.contains("idempotency") -> UiError("This submission key belongs to another request. Check My orders.", "Ключ отправки уже связан с другим запросом. Проверьте «Мои заказы».", "IDEMPOTENCY_CONFLICT")
                 else -> UiError("The data has changed. Refresh and retry.", "Данные изменились. Обновите и повторите.")
@@ -59,6 +61,10 @@ fun Throwable.toUiError(): UiError = when (this) {
     }
     is JsonParseException, is MalformedJsonException, is IllegalArgumentException, is NullPointerException ->
         UiError("The server response does not match the API contract.", "Ответ сервера не соответствует контракту API.")
+    is javax.net.ssl.SSLException -> UiError("Secure connection failed. Check the device date and time.",
+        "Не удалось установить защищённое соединение. Проверьте дату и время устройства.", "TLS")
+    is java.io.InterruptedIOException -> UiError("The server took too long to respond. Please retry.",
+        "Сервер не ответил вовремя. Повторите попытку.", "TIMEOUT")
     is IOException -> UiError("Cannot connect to the server. Check your connection and server address.", "Нет связи с сервером. Проверьте сеть и адрес сервера.")
     else -> UiError("Could not complete the operation. Please retry.", "Не удалось выполнить операцию. Повторите попытку.")
 }

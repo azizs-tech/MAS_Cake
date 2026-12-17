@@ -2,12 +2,18 @@ package com.example.mas_cake1.data.remote
 
 import android.util.AtomicFile
 import com.google.gson.Gson
+import com.google.gson.annotations.SerializedName
 import java.io.File
 import java.io.FileNotFoundException
 import java.security.MessageDigest
 
 /** Exact POST bytes are immutable from the moment the attempt is flushed to disk. */
-data class PendingCakeCreation(val userId: String, val server: String, val key: String, val body: String)
+data class PendingCakeCreation(
+    @SerializedName("userId") val userId: String,
+    @SerializedName("server") val server: String,
+    @SerializedName("key") val key: String,
+    @SerializedName("body") val body: String
+)
 
 class CakeCreationJournal(private val directory: File, private val server: String) {
     private val gson = Gson()

@@ -102,3 +102,10 @@ class SessionStore(context: Context) {
 
     companion object { private const val KEY_ALIAS = "mascake.api.session.v1" }
 }
+
+internal fun sessionExpiryMillis(token: String): Long? = runCatching {
+    val payload = token.split('.').takeIf { it.size == 3 }?.get(1) ?: return null
+    val decoded = android.util.Base64.decode(payload, android.util.Base64.URL_SAFE)
+    val seconds = org.json.JSONObject(String(decoded, Charsets.UTF_8)).getLong("exp")
+    seconds.takeIf { it in 1..Long.MAX_VALUE / 1000 }?.times(1000)
+}.getOrNull()

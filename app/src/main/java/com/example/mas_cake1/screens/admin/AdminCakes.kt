@@ -128,7 +128,32 @@ fun AdminCakeEditScreen(cakeId: String, onBack: () -> Unit) {
     val en = LocalEnglish.current
     val scope = rememberCoroutineScope()
     LaunchedEffect(cakeId) { AppStore.clearOperationError() }
-    val existing = remember(cakeId) { AppStore.adminCake(cakeId) }
+    if (cakeId.isEmpty() && AppStore.pendingCake != null && !AppStore.isBusy("cake:")) {
+        AlertDialog(
+            onDismissRequest = onBack,
+            title = { Text(tr("Check previous product", "Проверка добавления товара")) },
+            text = { Column {
+                Text(tr("Resend the saved product with the same photo and key to check the result without creating a duplicate.",
+                    "Повторная отправка с тем же фото и ключом позволит проверить результат без дубликата."))
+                OperationError(AppStore.operationError)
+            } },
+            confirmButton = { TextButton(onClick = {
+                scope.launch { if (AppStore.retryCakeCreation()) onBack() }
+            }) { Text(tr("Check", "Проверить")) } },
+            dismissButton = { TextButton(onClick = onBack) { Text(tr("Back", "Назад")) } }
+        )
+        return
+    }
+    val existing = AppStore.adminCake(cakeId)
+    if (cakeId.isNotBlank() && existing == null) {
+        LaunchedEffect(cakeId) { AppStore.refreshAdminCakes() }
+        Scaffold(topBar = { BackTopBar(tr("Edit cake", "Изменить торт"), onBack) }) { padding ->
+            RemoteContent(AppStore.adminCakesState, AppStore::refreshAdminCakes, Modifier.padding(padding)) {
+                Text(tr("Cake not found", "Торт не найден"), Modifier.padding(padding))
+            }
+        }
+        return
+    }
     val isNew = existing == null
 
     var nameEn by remember { mutableStateOf(existing?.nameEn ?: "") }

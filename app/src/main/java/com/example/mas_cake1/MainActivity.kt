@@ -1,17 +1,10 @@
 package com.example.mas_cake1
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,72 +31,16 @@ import com.example.mas_cake1.ui.theme.MAS_CAKE1Theme
 import com.example.mas_cake1.ui.theme.Mas
 
 class MainActivity : ComponentActivity() {
-    private var appStarted = false
-    private val requestLocalNetwork = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startApp() else showLocalNetworkPermission()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (hasBackendAccess()) {
-            startApp()
-        } else {
-            showLocalNetworkPermission()
-            requestLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // Also handles permission being enabled in Android settings after a denial.
-        if (!appStarted && hasBackendAccess()) startApp()
-    }
-
-    private fun hasBackendAccess(): Boolean {
-        if (!BuildConfig.DEBUG || Build.VERSION.SDK_INT < 37) return true
-        val host = Uri.parse(BuildConfig.BASE_URL).host.orEmpty().lowercase()
-        val segments = host.split('.')
-        val parts = segments.mapNotNull { it.toIntOrNull() }
-        val privateIpv4 = segments.size == 4 && parts.size == 4 && parts.all { it in 0..255 } && (parts[0] == 10 ||
-            (parts[0] == 192 && parts[1] == 168) || (parts[0] == 172 && parts[1] in 16..31) ||
-            (parts[0] == 169 && parts[1] == 254))
-        val privateIpv6 = host.trim('[', ']').let { ':' in it && (it.startsWith("fc") || it.startsWith("fd") || it.startsWith("fe80:")) }
-        if (!privateIpv4 && !privateIpv6 && !host.endsWith(".local")) return true
-        return checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
-    }
-
-    private fun startApp() {
-        if (appStarted) return
         AppStore.init(applicationContext)
-        appStarted = true
-        AppStore.refreshCatalog()
-        AppStore.refreshSettings()
         setContent { MasCakeApp() }
     }
 
-    private fun showLocalNetworkPermission() {
-        val preferences = getSharedPreferences("mas_cake_store", MODE_PRIVATE)
-        setContent {
-            MAS_CAKE1Theme(darkTheme = preferences.getBoolean("darkMode", false)) {
-                CompositionLocalProvider(LocalEnglish provides preferences.getBoolean("isEnglish", true)) {
-                    Surface(Modifier.fillMaxSize(), color = Mas.colors.background) {
-                        Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),
-                            verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(tr("Allow local network access to connect to the bakery server on your computer.",
-                                "Разрешите доступ к локальной сети для подключения к серверу кондитерской на компьютере."), color = Mas.colors.text)
-                            Spacer(Modifier.height(20.dp))
-                            PrimaryButton(tr("Allow local network", "Разрешить доступ к сети"), onClick = {
-                                requestLocalNetwork.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
-                            })
-                            TextButton(onClick = {
-                                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
-                            }) { Text(tr("Open app settings", "Открыть настройки приложения")) }
-                        }
-                    }
-                }
-            }
-        }
+    override fun onStart() {
+        super.onStart()
+        if (AppStore.user != null) AppStore.refreshProfile()
     }
 }
 
@@ -192,7 +129,12 @@ fun MasCakeApp() {
     }
     LaunchedEffect(AppStore.sessionExpired) {
         if (AppStore.sessionExpired) {
-            afterLogin = "role"
+            afterLogin = when (nav.current.route) {
+                "checkout", "editProfile", "myOrders" -> nav.current.route
+                "myOrder" -> "myOrders"
+                else -> if (nav.current.route.startsWith("admin")) "admin" else "customer"
+            }
+            AppStore.clearAuthError()
             nav.reset("login")
         }
     }

@@ -74,7 +74,7 @@ fun AdminAnalyticsContent(onOpenCustomers: () -> Unit) {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Mas.colors.surface)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(tr("Best-selling cakes (pieces)", "Самые продаваемые (шт)"), fontWeight = FontWeight.Bold, color = Mas.colors.text)
-                    val max = (best.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
+                    val max = (best.maxOfOrNull { it.second } ?: 1L).coerceAtLeast(1L)
                     best.forEachIndexed { i, (id, count) ->
                         Column {
                             Row {
@@ -134,7 +134,7 @@ fun AdminAnalyticsContent(onOpenCustomers: () -> Unit) {
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(tr("Customers", "Клиенты"), fontWeight = FontWeight.Bold, color = Mas.colors.text)
-                        Text(tr("${AppStore.customers().size} customers", "Клиентов: ${AppStore.customers().size}"), color = Mas.colors.textMuted, fontSize = 13.sp)
+                        Text(tr("${AppStore.analytics?.customersCount ?: 0L} customers", "Клиентов: ${AppStore.analytics?.customersCount ?: 0L}"), color = Mas.colors.textMuted, fontSize = 13.sp)
                     }
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Mas.colors.textMuted)
                 }

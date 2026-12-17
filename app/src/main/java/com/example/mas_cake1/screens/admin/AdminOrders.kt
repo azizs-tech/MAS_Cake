@@ -176,20 +176,22 @@ fun AdminOrderDetailScreen(orderId: Long, onBack: () -> Unit) {
     val context = LocalContext.current
     val order = AppStore.order(orderId)
     var confirmCancel by remember { mutableStateOf(false) }
-    LaunchedEffect(orderId) { AppStore.clearOperationError(); AppStore.refreshOrders() }
+    LaunchedEffect(orderId) { AppStore.clearOperationError(); AppStore.refreshAdminOrder(orderId) }
 
     Scaffold(topBar = { BackTopBar(tr("Order #$orderId", "Заказ №$orderId"), onBack) }, containerColor = Mas.colors.background) { padding ->
         if (order == null) {
             Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyState(tr("Order not found", "Заказ не найден"), "")
+                RemoteContent(AppStore.adminDetailState, { AppStore.refreshAdminOrder(orderId) }) {
+                    EmptyState(tr("Order not found", "Заказ не найден"), "")
+                }
             }
             return@Scaffold
         }
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             OperationError(AppStore.operationError)
-            if (AppStore.ordersState.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            OperationError(AppStore.ordersState.error)
-            TextButton(onClick = AppStore::refreshOrders, enabled = !AppStore.ordersState.loading) { Text(tr("Refresh", "Обновить")) }
+            if (AppStore.adminDetailState.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            OperationError(AppStore.adminDetailState.error)
+            TextButton(onClick = { AppStore.refreshAdminOrder(orderId) }, enabled = !AppStore.adminDetailState.loading) { Text(tr("Refresh", "Обновить")) }
 
             // Status stepper
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Mas.colors.surface)) {

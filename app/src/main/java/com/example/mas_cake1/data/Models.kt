@@ -157,7 +157,7 @@ data class Order(
 data class Customer(
     val name: String,
     val phone: String,
-    val ordersCount: Int = 0,
+    val ordersCount: Long = 0,
     val totalSpent: Long = 0,
     val id: String = ""
 )
@@ -202,13 +202,14 @@ fun formatRub(amount: Int): String = formatRub(amount.toLong())
 data class Analytics(
     val todayRevenue: Long,
     val weekRevenue: Long,
-    val ordersByStatus: Map<OrderStatus, Int>,
+    val ordersByStatus: Map<OrderStatus, Long>,
     val revenueDays: List<Pair<Long, Long>>,
     val bestSellers: List<BestSeller>,
-    val customersCount: Int
+    val customersCount: Long,
+    val lowStockCount: Long
 )
 
-data class BestSeller(val cakeId: String, val nameEn: String, val nameRu: String, val quantity: Int)
+data class BestSeller(val cakeId: String, val nameEn: String, val nameRu: String, val quantity: Long)
 
 val WEIGHT_OPTIONS = listOf(1.0, 1.5, 2.0)
 

@@ -75,7 +75,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 @Composable
 fun CakeImage(cake: Cake?, modifier: Modifier = Modifier, previewUri: android.net.Uri? = null) {
     val remote = cake?.imageUrl?.takeIf { it.isNotBlank() }?.let {
-        BuildConfig.BASE_URL.toHttpUrl().resolve(it)?.toString()
+        val base = BuildConfig.BASE_URL.toHttpUrl()
+        base.resolve(it)?.takeIf { url ->
+            url.isHttps && url.host == base.host && url.port == base.port &&
+                url.encodedUsername.isEmpty() && url.encodedPassword.isEmpty()
+        }?.toString()
     }
     var failed by remember(remote) { mutableStateOf(false) }
     val model = previewUri ?: remote?.takeUnless { failed } ?: cake?.imageKey?.let(CakeCatalog::drawableFor)
